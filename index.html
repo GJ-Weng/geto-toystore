@@ -8504,12 +8504,12 @@ function _aoRenderStats(){
   const counts={all:0,new:0,paid:0,partial:0,pickup_ready:0,shipped:0,cancelled:0};
   _allAdminOrders.forEach(o=>{counts.all++;if(counts[o.status]!==undefined)counts[o.status]++;});
 
-  // 訂金收入：已收到的訂金(paid + partial + shipped)
+  // 已收訂金：只算進行中（paid + partial）的實際已收訂金，不含已完成訂單
   const depositAmt = _allAdminOrders
-    .filter(o=>['paid','partial','shipped'].includes(o.status))
+    .filter(o=>['paid','partial','pickup_ready'].includes(o.status))
     .reduce((s,o)=>s+(o.price||0),0);
 
-  // 總收入：已完成訂單的商品總金額(items 裡的 price 加總)
+  // 完成總收入：已完成訂單（shipped）的商品總售價
   const completedOrders = _allAdminOrders.filter(o=>o.status==='shipped');
   const totalRevenue = completedOrders.reduce((s,o)=>{
     let items=[];
@@ -8518,12 +8518,23 @@ function _aoRenderStats(){
     return s+items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0);
   },0);
 
+  // 待收尾款：進行中訂單（paid + partial）的商品總額 - 已收訂金
+  const pendingOrders = _allAdminOrders.filter(o=>['paid','partial','pickup_ready'].includes(o.status));
+  const pendingTotal = pendingOrders.reduce((s,o)=>{
+    let items=[];
+    try{items=JSON.parse(o.note||'[]');}catch(e){}
+    if(!Array.isArray(items)||!items.length) return s+(o.price||0);
+    return s+items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0);
+  },0);
+  const pendingTail = Math.max(0, pendingTotal - depositAmt);
+
   document.getElementById('aoStats').innerHTML=`
     <div class="ao-stat"><div class="ao-stat-n">${counts.all}</div><div class="ao-stat-l">全部訂單</div></div>
     <div class="ao-stat pending"><div class="ao-stat-n">${counts.new}</div><div class="ao-stat-l">待處理</div></div>
-    <div class="ao-stat confirmed"><div class="ao-stat-n">${counts.paid+counts.partial}</div><div class="ao-stat-l">進行中</div></div>
+    <div class="ao-stat confirmed"><div class="ao-stat-n">${counts.paid+counts.partial+counts.pickup_ready}</div><div class="ao-stat-l">進行中</div></div>
     <div class="ao-stat shipped"><div class="ao-stat-n">${counts.shipped}</div><div class="ao-stat-l">已完成</div></div>
     <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#e67300">NT$${depositAmt.toLocaleString()}</div><div class="ao-stat-l">已收訂金</div></div>
+    <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#1a56c4">NT$${pendingTail.toLocaleString()}</div><div class="ao-stat-l">待收尾款</div></div>
     <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#2e7d32">NT$${totalRevenue.toLocaleString()}</div><div class="ao-stat-l">完成總收入</div></div>`;
 }
 
