@@ -8869,6 +8869,7 @@ function _aoRenderCards(){
           ${canPay         ?`<button class="aoc-btn aoc-btn-pay" onclick="aoUpdateStatus(${o.id},'paid')">✓ 確認付款</button>`:''}
           ${_isStockOrder  ?`<button class="aoc-btn aoc-btn-pay" onclick="aoMarkStockPaid(${o.id},${_isPreorder})">✓ 確認訂單成立</button>`:''}
           ${canPickupReady ?`<button class="aoc-btn" style="border-color:#e67300;background:#fff4e5;color:#e67300;font-weight:700" onclick="aoUpdateStatus(${o.id},'pickup_ready')">🏪 通知自取</button>`:''}
+          ${canPickupReady ?`<button class="aoc-btn" style="border-color:#2e7d32;background:#f0fdf4;color:#2e7d32" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成</button>`:''}
           ${canPickupDone  ?`<button class="aoc-btn aoc-btn-ship" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 已完成自取</button>`:''}
           ${canPart        ?`<button class="aoc-btn aoc-btn-part" onclick="aoUpdateStatus(${o.id},'partial')">部分出貨</button>`:''}
           ${canShip        ?`<button class="aoc-btn aoc-btn-ship" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 全部出貨</button>`:''}
