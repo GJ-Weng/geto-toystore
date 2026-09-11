@@ -2419,7 +2419,7 @@ function isDeadlinePassed(deadline){
 }
 
 // ── 快取版本號：每次改這裡都會自動清掉舊快取 ─────────────────
-const _CACHE_VERSION = 'v3';
+const _CACHE_VERSION = 'v4';
 (function _bustCache(){
   if(localStorage.getItem('tf_p_ver') !== _CACHE_VERSION){
     localStorage.removeItem('tf_p');
