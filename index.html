@@ -5700,7 +5700,8 @@ async function syncProductsFromSupabase(){
     const { data, error } = await _sb
       .from('products')
       .select(LISTING_COLS)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .range(0, 2999); // Supabase 預設最多回傳 1000 筆，加 range 突破限制（支援最多 3000 件商品）
 
     if(error){
       console.warn('商品讀取失敗:', error.message || error);
