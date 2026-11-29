@@ -804,6 +804,10 @@ textarea.fi{min-height:64px;resize:vertical}
 .od-ivar{font-size:11px;color:var(--ink3);margin-bottom:3px}
 .od-iprice{font-size:13px;color:var(--red);font-weight:700}
 .od-itype{display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:#fff4e5;color:#e67300}
+/* 訂單品項：預計到貨月份標籤（深藍）／已出貨（綠） */
+.oi-arrival{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--red-light);color:var(--red);white-space:nowrap}
+.oi-arrival.shipped{background:#eef7f1;color:#2e7d32}
+.oci-status:empty{display:none}
 .od-rows{background:var(--bg);border-radius:var(--r);padding:4px 12px}
 .od-row{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--border)}
 .od-row:last-child{border-bottom:none}
@@ -3807,6 +3811,21 @@ function setOrderTab(key){
   renderOrdersList();
 }
 
+// ─── 訂單品項的到貨月份標籤（客人「我的訂單」與後台共用）──────────
+// 優先用商品「目前」的預計到貨（後台改了會即時反映）；商品已刪除才用下單當時記錄的 it.arrival
+function _fmtArrivalMonth(raw){
+  const m = String(raw).match(/^(\d{4})[-\/.年](\d{1,2})/);
+  return m ? `${m[1]}年${parseInt(m[2],10)}月` : String(raw);   // 非日期格式（例如「年底」）原樣顯示
+}
+function _orderItemArrivalTag(it, o){
+  if(!o || ['cancelled','shipped'].includes(o.status)) return '';
+  if(it.shipped === true) return '<span class="oi-arrival shipped">✓ 已出貨</span>';
+  const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
+  const raw = String(prod?.arrival || it.arrival || '').trim();
+  if(!raw) return '';
+  return `<span class="oi-arrival">📦 預計 ${_fmtArrivalMonth(raw)} 到貨</span>`;
+}
+
 function renderOrdersList(){
   const wrap = document.getElementById('ordersListWrap');
   const list = ordersTabFilter==='all'
@@ -3846,6 +3865,7 @@ function renderOrdersList(){
               <div class="oci-name">${it.product_name||''}</div>
               ${it.variant?`<div class="oci-var">${it.variant}</div>`:''}
               <span class="oci-status">${it.product_name?.includes('訂金')||o.status==='new'?'預購':''}</span>
+              ${_orderItemArrivalTag(it, o)}
             </div>
             <div>
               <div class="oci-price">NT$ ${(it.price||0).toLocaleString()}</div>
@@ -3975,6 +3995,7 @@ function openOrderDetail(orderId){
             <div class="od-iname">${it.product_name||''}</div>
             ${it.variant?`<div class="od-ivar">${it.variant}</div>`:''}
             <span class="od-itype">預購</span>
+            ${_orderItemArrivalTag(it, o)}
           </div>
           <div style="text-align:right;flex-shrink:0">
             <div class="od-iprice">NT$ ${(it.price||0).toLocaleString()}</div>
@@ -5787,9 +5808,11 @@ const _CLOUD_NAME   = 'r1gcwk0x';
 const _CLOUD_PRESET = 'geto_products';
 const _uploadedUrls = new Map(); // fileName → Cloudinary URL（讓 getPublicUrl 可立即取得）
 
+// blob 可以是檔案，也可以是圖片網址字串（由 Cloudinary 伺服器去下載）
 async function _uploadToCloudinary(blob, fileName){
   const fd = new FormData();
-  fd.append('file', blob, fileName);
+  if(typeof blob === 'string') fd.append('file', blob);
+  else fd.append('file', blob, fileName);
   fd.append('upload_preset', _CLOUD_PRESET);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${_CLOUD_NAME}/image/upload`, { method:'POST', body:fd });
   if(!res.ok) throw new Error('Cloudinary 上傳失敗：' + res.status);
@@ -5808,6 +5831,14 @@ async function _nextId(col){
     tx.set(ref, {next: next + 1}, {merge: true});
     return next;
   });
+}
+
+// ── 商品版本號 ─────────────────────────────────────────────────
+// 商品有任何新增／修改／刪除（含客人下單扣庫存）就更新 _meta/products.v
+// 訪客快取過期時先只讀這 1 筆：版本沒變就繼續用快取，不必重讀全部商品
+function _bumpProductsVersion(){
+  _db.collection('_meta').doc('products').set({ v: Date.now() })
+    .catch(e => console.warn('[productsVersion] 更新失敗：', e.message));
 }
 
 // ── Supabase-相容 Query Builder ──────────────────────────────
@@ -5862,10 +5893,14 @@ class FbQB {
   async _run(){
     try{
       const col=_db.collection(this._col);
-      if(this._op==='insert') return await this._ins(col);
-      if(this._op==='upsert') return await this._ups(col);
-      if(this._op==='update') return await this._upd(col);
-      if(this._op==='delete') return await this._del(col);
+      if(['insert','upsert','update','delete'].includes(this._op)){
+        const r = this._op==='insert' ? await this._ins(col)
+                : this._op==='upsert' ? await this._ups(col)
+                : this._op==='update' ? await this._upd(col)
+                : await this._del(col);
+        if(this._col==='products' && !r.error) _bumpProductsVersion();
+        return r;
+      }
       return await this._sel(col);
     }catch(e){
       console.error('[FB]', this._col, this._op, e.message);
@@ -6119,6 +6154,20 @@ const _sbReady = Promise.resolve(_sb);
 async function syncProductsFromSupabase(){
   try {
     await _sbReady;
+    // 先只讀 1 筆版本號：版本沒變且本機有快取 → 沿用快取，省下整批商品讀取
+    let _metaV = null;
+    try{
+      const _ms = await _db.collection('_meta').doc('products').get();
+      _metaV = String(_ms.exists ? (_ms.data().v || 0) : 0);
+      if(products.length
+         && localStorage.getItem('tf_p_ver') === _CACHE_VERSION
+         && localStorage.getItem('tf_p_meta_v') === _metaV){
+        try{ localStorage.setItem('tf_p_ts', String(Date.now())); }catch(e){}
+        if(user) checkIpNotifications();
+        renderShop(); updCounts(); _restoreHashPage();
+        return;
+      }
+    }catch(e){ console.warn('[productsVersion] 讀取失敗，改為完整載入：', e.message); }
     // 直接解構 {data,error}，避免 Promise.race + Supabase builder 不相容問題
     // 只拉商品列表所需欄位（排除 description 這種大欄位），加速首頁載入
     const LISTING_COLS = 'id,name,brand,price,deposit,limit_qty,type,deadline,arrival,ip,form,variants,specs,emoji,image_url,variant_prices,variant_stocks,status,is_new,is_r18,order_count,stock,stock_status,created_at';
@@ -6194,6 +6243,7 @@ async function syncProductsFromSupabase(){
       }
       localStorage.setItem('tf_p_ts',  String(Date.now()));
       localStorage.setItem('tf_p_ver', _CACHE_VERSION);
+      if(_metaV !== null) localStorage.setItem('tf_p_meta_v', _metaV);
     } catch(storErr){ console.warn('localStorage write error:', storErr.name); }
 
     if(user) checkIpNotifications(); // 商品載入後重新檢查 IP 通知
@@ -7261,14 +7311,61 @@ function onImgDrop(e){
   onImgFileChange({ files });
 }
 
+// ─── 上傳前壓縮圖片 ─────────────────────────────────────────
+// 最長邊縮到 2000px；不透明圖 → JPG（白底）；有透明背景 → WebP（保留透明）
+// GIF（可能是動圖）、SVG 不處理；壓縮失敗或壓完反而更大 → 用原檔
+const _IMG_MAX_SIDE = 2000;
+const _IMG_QUALITY  = 0.85;
+async function _compressImageFile(file){
+  try{
+    if(!file.type.startsWith('image/') || /gif|svg/.test(file.type)) return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, _IMG_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+
+    // 只有 PNG / WebP 可能有透明，檢查是否有半透明像素
+    let hasAlpha = false;
+    if(/png|webp/.test(file.type)){
+      const px = ctx.getImageData(0, 0, w, h).data;
+      for(let i = 3; i < px.length; i += 16){ if(px[i] < 250){ hasAlpha = true; break; } }  // 每 4 個像素抽查 1 個
+    }
+    const toBlob = (type) => new Promise(r => canvas.toBlob(r, type, _IMG_QUALITY));
+    let blob, ext;
+    if(hasAlpha){
+      blob = await toBlob('image/webp'); ext = 'webp';
+      if(!blob || blob.type !== 'image/webp') return file;   // 瀏覽器不支援 WebP 編碼 → 保留原檔（透明背景不能轉 JPG）
+    } else {
+      // JPG 沒有透明，先鋪白底
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      blob = await toBlob('image/jpeg'); ext = 'jpg';
+      if(!blob) return file;
+    }
+    if(blob.size >= file.size) return file;   // 壓完沒比較小 → 用原檔
+    const base = (file.name || 'image').replace(/\.[^.]+$/, '');
+    console.info(`[compress] ${file.name}：${(file.size/1024).toFixed(0)}KB → ${(blob.size/1024).toFixed(0)}KB（${w}×${h}）`);
+    return new File([blob], `${base}.${ext}`, { type: blob.type });
+  }catch(e){
+    console.warn('[compress] 壓縮失敗，改傳原檔：', e.message);
+    return file;
+  }
+}
+
 async function onImgFileChange(input){
   const files = Array.from(input.files||[]);
   if(!files.length) return;
   const btn = document.getElementById('fImgFile')?.previousElementSibling;
   if(btn && btn.classList.contains('img-upload-btn')){ btn.disabled=true; btn.textContent='⏳ 上傳中…'; }
   let uploaded = 0;
-  for(const file of files){
-    if(file.size > 5*1024*1024){ showToast('⚠️ 圖片請壓縮至 5MB 以內：'+file.name); continue; }
+  for(const _orig of files){
+    // 上傳前先在瀏覽器壓縮（PNG 照片常 1～3MB → 約 200～400KB），省 Cloudinary 儲存空間
+    const file = await _compressImageFile(_orig);
+    if(file.size > 10*1024*1024){ showToast('⚠️ 圖片太大（超過 10MB）：'+_orig.name); continue; }
     try{
       await _sbReady;
       const ext = file.name.split('.').pop().toLowerCase() || 'jpg';
@@ -8657,8 +8754,19 @@ async function _autoAddImgUrl(){
     return;
   }
 
-  // 嘗試下載並上傳到 Cloudinary
   showToast('⏳ 正在儲存圖片…');
+  // 優先：把網址直接交給 Cloudinary，由它的伺服器去抓圖（不受瀏覽器 CORS 限制，幾乎所有網站的圖都能轉存）
+  try{
+    const savedUrl = await _uploadToCloudinary(url, null);
+    _adminImgs.push(savedUrl);
+    renderAdminImgPreviews();
+    showToast('✅ 圖片已儲存');
+    return;
+  } catch(e){
+    console.warn('[imgSave] Cloudinary 無法抓取此網址，改用瀏覽器下載：', e.message);
+  }
+
+  // 備援：瀏覽器自己下載再上傳（對方網站允許 CORS 時才會成功）
   try{
     await _sbReady;
     const resp = await fetch(url, {mode:'cors'});
@@ -9334,6 +9442,7 @@ function _aoRenderCards(){
             <div style="flex:1">
               <div class="aoc-iname">${it.product_name||''}</div>
               ${it.variant?`<div class="aoc-ivar">${it.variant}</div>`:''}
+              ${_orderItemArrivalTag(it, o)}
             </div>
             <div class="aoc-iprice">NT$${((it.price||0)).toLocaleString()} <span style="color:var(--ink3);font-weight:400">×${it.qty||1}</span></div>
           </div>`;
