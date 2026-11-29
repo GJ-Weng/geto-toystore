@@ -2765,32 +2765,44 @@ async function setTrustedBuyer(email, trusted){
   showToast(trusted ? '✅ 已標記為信任買家' : '已移除信任標記');
 }
 
-// ─── Supabase 同步：購物車、收藏、IP追蹤 ────────────────────
+// ─── 雲端同步：購物車、收藏、IP追蹤 ────────────────────────
+// _userDataLoaded：登入後必須先讀完雲端資料才允許上傳，避免新裝置的空購物車／空收藏覆蓋雲端
+// _lastCartJson / _lastFavsJson：內容沒變就不重複上傳（persist() 很多地方都會呼叫）
+let _userDataLoaded = false;
+let _lastCartJson = null, _lastFavsJson = null;
+function _resetUserSyncState(){ _userDataLoaded = false; _lastCartJson = null; _lastFavsJson = null; }
+
 async function syncCartToSb(){
-  if(!user) return;
+  if(!user || !_userDataLoaded) return;
+  const json = JSON.stringify(cart);
+  if(json === _lastCartJson) return;
   try{
     await _sbReady;
     const uid=(await _sb.auth.getUser()).data?.user?.id;
     if(!uid) return;
-    await _sb.from('carts').upsert({user_id:uid,items:cart,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    const {error} = await _sb.from('carts').upsert({user_id:uid,user_email:user.email,items:cart,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(!error) _lastCartJson = json;
   }catch(e){}
 }
 async function syncFavsToSb(){
-  if(!user) return;
+  if(!user || !_userDataLoaded) return;
+  const json = JSON.stringify(favs);
+  if(json === _lastFavsJson) return;
   try{
     await _sbReady;
     const uid=(await _sb.auth.getUser()).data?.user?.id;
     if(!uid) return;
-    await _sb.from('favourites').upsert({
+    const {error} = await _sb.from('favourites').upsert({
       user_id: uid,
       user_email: user.email,   // 同時存 email，供通知查詢用
       product_ids: favs,
       updated_at: new Date().toISOString()
     },{onConflict:'user_id'});
+    if(!error) _lastFavsJson = json;
   }catch(e){}
 }
 async function syncIpFollowsToSb(){
-  if(!user) return;
+  if(!user || !_userDataLoaded) return;
   try{
     await _sbReady;
     const uid=(await _sb.auth.getUser()).data?.user?.id;
@@ -2805,15 +2817,21 @@ async function loadUserDataFromSb(){
     const uid=(await _sb.auth.getUser()).data?.user?.id;
     if(!uid) return;
     // 購物車
-    const {data:cartData}=await _sb.from('carts').select('items').eq('user_id',uid).maybeSingle();
-    if(cartData?.items?.length){ cart=cartData.items; try{localStorage.setItem('tf_c',JSON.stringify(cart));}catch(e){} updBadge(); }
+    const {data:cartData, error:cartErr}=await _sb.from('carts').select('items').eq('user_id',uid).maybeSingle();
     // 收藏
-    const {data:favData}=await _sb.from('favourites').select('product_ids').eq('user_id',uid).maybeSingle();
+    const {data:favData, error:favErr}=await _sb.from('favourites').select('product_ids').eq('user_id',uid).maybeSingle();
+    if(cartErr || favErr) return;   // 讀取失敗：不開放上傳，避免用本機資料覆蓋雲端
+    _lastCartJson = JSON.stringify(cartData?.items || []);
+    _lastFavsJson = JSON.stringify(favData?.product_ids || []);
+    if(cartData?.items?.length){ cart=cartData.items; try{localStorage.setItem('tf_c',JSON.stringify(cart));}catch(e){} updBadge(); }
     if(favData?.product_ids?.length){ favs=favData.product_ids; try{localStorage.setItem('tf_f',JSON.stringify(favs));}catch(e){} updateNavFavsBadge(); }
     // IP追蹤
     const {data:ipData}=await _sb.from('ip_follows').select('ips').eq('user_id',uid).maybeSingle();
     if(ipData?.ips?.length){ favIps=ipData.ips; try{localStorage.setItem('tf_fav_ips',JSON.stringify(favIps));}catch(e){} }
-    // 已下單紀錄（從 Supabase 即時計算，不用 localStorage）
+    // 雲端資料讀完才開放上傳；雲端是空的而本機有東西（登入前逛的購物車）→ 這時才上傳
+    _userDataLoaded = true;
+    syncCartToSb(); syncFavsToSb();
+    // 已下單紀錄（即時計算，不用 localStorage）
     await _buildOrderedQtyMapFromSb();
   }catch(e){ console.warn('loadUserDataFromSb error:',e); }
 }
@@ -4569,8 +4587,8 @@ function openDetail(id){
     _openR18Modal(()=>openDetail(id)); // 確認後 callback 重新呼叫本函式
     return;
   }
-  // 懶載入多圖（image_urls 不在 LISTING_COLS，進商品頁才補載入）
-  if(_sb && p.id){
+  // 懶載入多圖：列表資料已帶多圖（_imgsLoaded）就略過，省一次讀取
+  if(_sb && p.id && !p._imgsLoaded){
     _sb.from('products').select('image_urls').eq('id', p.id).single()
       .then(({data})=>{
         if(data?.image_urls && Array.isArray(data.image_urls) && data.image_urls.length > 1){
@@ -5776,7 +5794,9 @@ async function _uploadToCloudinary(blob, fileName){
   const res = await fetch(`https://api.cloudinary.com/v1_1/${_CLOUD_NAME}/image/upload`, { method:'POST', body:fd });
   if(!res.ok) throw new Error('Cloudinary 上傳失敗：' + res.status);
   const json = await res.json();
-  return json.secure_url;
+  // 顯示用網址加上自動壓縮：f_auto（自動選 WebP/AVIF）、q_auto（自動品質）、w_1200（寬度上限，不放大小圖）
+  // 原圖仍完整保存在 Cloudinary，只是客人下載的是壓縮版，省流量也載入更快
+  return json.secure_url.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_1200,c_limit/');
 }
 
 // ── 自動遞增整數 ID（相容 Supabase serial primary key）────────
@@ -6050,9 +6070,11 @@ const _sb = {
       }catch(e){ return {data:null,error:{message:e.message,code:e.code}}; }
     },
     onAuthStateChange(cb){
+      let _first = true;
       _auth.onAuthStateChanged(u=>{
+        const restored = _first; _first = false;   // 頁面載入後的第一次回呼 = 恢復既有登入
         if(u){
-          const session={user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}};
+          const session={restored, user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}};
           cb('SIGNED_IN',session);
         } else {
           cb('SIGNED_OUT',null);
@@ -6108,7 +6130,7 @@ async function syncProductsFromSupabase(){
 
     if(error){
       console.warn('商品讀取失敗:', error.message || error);
-      showToast('⚠️ 商品載入失敗：' + (error.message || '請確認 Supabase 權限設定'));
+      showToast('⚠️ 商品載入失敗：' + (error.message || '請確認網路連線後重新整理'));
       renderShop();
       return;
     }
@@ -6136,7 +6158,9 @@ async function syncProductsFromSupabase(){
       specs:        p.specs        || null,
       emoji:        p.emoji        || '🧸',
       imageUrl:     p.image_url    || '',
-      imageUrls:    p.image_url ? [p.image_url] : [],
+      // Firestore 一次就拿到整筆商品（含多圖）；有多圖就直接用，詳情頁不必再讀一次
+      imageUrls:    Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []),
+      _imgsLoaded:  Array.isArray(p.image_urls),
       variantPrices: p.variant_prices  || {},
       variantStocks: p.variant_stocks  || {},
       description:   p.description != null ? (p.description || '') : null, // null=尚未載入，''=空說明
@@ -6714,17 +6738,15 @@ _sbReady.then(() => {
     // 載入此帳號專屬的 profile(姓名、電話)
     loadProfileForUser(u.email);
     if(event==='SIGNED_IN'){
-      showToast('👋 歡迎，'+user.name.split(' ')[0]+'！');
+      // Firebase 重新整理頁面恢復登入也會觸發 SIGNED_IN；只有真的按登入時才顯示歡迎
+      if(!session.restored) showToast('👋 歡迎，'+user.name.split(' ')[0]+'！');
       // 登入後從 Supabase 載入購物車、收藏、IP追蹤
       loadUserDataFromSb();
       // 登入後載入站內通知
       loadNotifications();
       // 登入後檢查 IP 開單通知
       setTimeout(checkIpNotifications, 500);
-      // 登入後拉訂單重建限購記錄(確保與伺服器同步)
-      _sb.from('orders').select('id,note,status').eq('user_email', u.email).neq('status','cancelled').then(({data})=>{
-        if(data) rebuildOrderedQtyMap(data);
-      });
+      // 限購記錄：loadUserDataFromSb() 內的 _buildOrderedQtyMapFromSb() 會重建，不在這裡重複讀一次訂單
       // 清除 Supabase 登入後留下的 # fragment
       if(window.location.hash){
         history.replaceState(null, '', window.location.pathname);
@@ -6749,6 +6771,7 @@ _sbReady.then(() => {
       }
     }, 300);
   } else {
+    _resetUserSyncState(); // 登出：下次登入要先讀完雲端資料才允許上傳
     user = null;
     userProfile = { name:'', phone:'' }; // 登出時清空 profile
     cart = []; // 登出時清空購物車（Supabase 保留，下次登入重新載入）
@@ -8346,7 +8369,7 @@ async function saveProduct(continueAdd=false){
   localStorage.removeItem(_lockKey); // 解鎖
   if(btn){btn.disabled=false;btn.textContent='儲存商品';}
   if(err && !err.newId){
-    showToast('❌ 儲存失敗：'+(err.message||'請確認 Supabase products 表格是否存在'));
+    showToast('❌ 儲存失敗：'+(err.message||'請確認網路連線後再試一次'));
     return;
   }
 
@@ -8626,15 +8649,15 @@ async function _autoAddImgUrl(){
   if(!url.startsWith('http')) return;
   inp.value = '';
 
-  // 若已是 Supabase Storage 網址，直接用
-  if(url.includes('supabase.co/storage')){
+  // 若已是本站圖片（Supabase Storage 舊圖或 Cloudinary 新圖），直接用，不重複上傳
+  if(url.includes('supabase.co/storage') || url.includes('res.cloudinary.com/r1gcwk0x/')){
     _adminImgs.push(url);
     renderAdminImgPreviews();
     showToast('✅ 已加入圖片');
     return;
   }
 
-  // 嘗試下載並上傳到 Supabase Storage
+  // 嘗試下載並上傳到 Cloudinary
   showToast('⏳ 正在儲存圖片…');
   try{
     await _sbReady;
@@ -8650,7 +8673,7 @@ async function _autoAddImgUrl(){
     const { data: urlData } = _sb.storage.from('product-images').getPublicUrl(fileName);
     _adminImgs.push(urlData.publicUrl);
     renderAdminImgPreviews();
-    showToast('✅ 圖片已儲存至 Supabase');
+    showToast('✅ 圖片已儲存');
   } catch(e){
     // CORS 或其他錯誤 → 退回用原始網址
     console.warn('[imgSave] 無法下載圖片，使用原始網址:', e.message);
@@ -11469,8 +11492,8 @@ setInterval(()=>{
   renderAuth(); // 確定狀態後才渲染
   updBadge();
   // 載入通知（登入後才顯示鈴鐺）
-  if(user?.email){ loadNotifications(); }
-  else { renderNotifBell(); }
+  // 已登入者的通知由 onAuthStateChange（SIGNED_IN）載入，這裡不重複讀
+  if(!user?.email){ renderNotifBell(); }
   // hash 恢復在 syncProductsFromSupabase 後執行，確保 products 已載入
 })();
 </script>
