@@ -2843,7 +2843,8 @@ async function _claimLegacyData(uid, email){
         const o = d.data();
         if(!m.name && o.name) m.name = o.name;
         if(!m.phone && o.phone) m.phone = o.phone;
-        if(o.trusted) m.trusted = true;
+        // 記下信任標記來自哪筆舊資料：安全規則會回頭查那筆確實是 trusted，防止客人自己改成信任買家
+        if(o.trusted && !m.trusted){ m.trusted = true; m._legacy_trust_src = d.id; }
         if(!m.created_at && o.created_at) m.created_at = o.created_at;
         if(!m._legacy_uid && o._legacy_uid) m._legacy_uid = o._legacy_uid;
       }
