@@ -2678,6 +2678,7 @@ async function loadProfileForUser(email){
     if(data){
       userProfile = { name: data.name||'', phone: data.phone||'', trusted: data.trusted||false };
       try{ localStorage.setItem(key, JSON.stringify(userProfile)); }catch(e){}
+      try{ renderProfile(); }catch(e){}   // 若「基本資料」頁已開著，資料到了就更新畫面
     }
     // error 或 data 為 null（新用戶尚未建立 profile）→ 保持快取值
   }catch(e){ /* 無資料或未登入，用快取值 */ }
@@ -2824,7 +2825,7 @@ async function loadUserDataFromSb(){
 // 每個 UID 每台裝置只跑一次（localStorage 旗標）；失敗不設旗標，下次登入自動重試。
 async function _claimLegacyData(uid, email){
   if(!uid || !email) return;
-  const flag = 'tf_claimed_' + uid;
+  const flag = 'tf_claimed_v2_' + uid;   // v2：舊版「沒找到也標記完成」的旗標作廢，重新認領
   try{ if(localStorage.getItem(flag)) return; }catch(e){}
   const now = new Date().toISOString();
   try{
@@ -2835,6 +2836,7 @@ async function _claimLegacyData(uid, email){
       _db.collection('profiles').where('email','==',email).get()
     ]);
     const oldProfs = byEmail.docs.filter(d => d.id !== uid);
+    console.info(`[claimLegacy] ${email}：新帳號資料${newSnap.exists?'已存在':'不存在'}，找到 ${oldProfs.length} 筆舊會員資料`);
     if(oldProfs.length){
       const m = newSnap.exists ? {...newSnap.data()} : {};
       for(const d of oldProfs){
@@ -2877,7 +2879,9 @@ async function _claimLegacyData(uid, email){
       await b.commit();
     }
 
-    try{ localStorage.setItem(flag, '1'); }catch(e){}
+    // 只有「確實認領到舊資料」或「新帳號已有自己的會員資料」才標記完成；
+    // 否則下次登入再找一次（例如資料晚一步才匯入），每次只多幾筆讀取
+    if(oldProfs.length || newSnap.exists){ try{ localStorage.setItem(flag, '1'); }catch(e){} }
   }catch(e){ console.warn('[claimLegacy] 認領舊資料失敗，下次登入重試：', e.message); }
 }
 
@@ -5755,6 +5759,8 @@ const _firebaseConfig = {
 firebase.initializeApp(_firebaseConfig);
 const _db   = firebase.firestore();
 const _auth = firebase.auth();
+// Firebase 重新整理頁面後，要等一下才會恢復登入狀態；getUser/getSession 先等它確認完
+const _authReady = new Promise(resolve => { const un = _auth.onAuthStateChanged(() => { un(); resolve(); }); });
 
 // ── Cloudinary 上傳（新圖片）──────────────────────────────────
 const _CLOUD_NAME   = 'r1gcwk0x';
@@ -5789,7 +5795,8 @@ class FbQB {
     this._lim=null; this._op=null; this._data=null; this._ck=null;
     this._single=false; this._maybe=false; this._rS=null; this._rE=null;
   }
-  select(cols='*'){ this._op='select'; return this; }
+  // insert/update/upsert 後面接 .select() 只是「要回傳資料」，不能把寫入改成查詢
+  select(cols='*'){ if(!this._op) this._op='select'; return this; }
   eq(col,val){ this._w.push({t:'eq',col,val}); return this; }
   neq(col,val){ this._w.push({t:'neq',col,val}); return this; }
   in(col,vals){ this._w.push({t:'in',col,vals}); return this; }
@@ -5998,11 +6005,13 @@ const _sb = {
 
   auth:{
     async getUser(){
+      await _authReady;
       const u=_auth.currentUser;
       if(!u) return {data:{user:null}};
       return {data:{user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}}};
     },
     async getSession(){
+      await _authReady;
       const u=_auth.currentUser;
       if(!u) return {data:{session:null}};
       return {data:{session:{user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}}}};
