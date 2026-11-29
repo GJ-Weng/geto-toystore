@@ -2715,13 +2715,13 @@ async function saveProfileForUser(email, profile){
     await _sbReady;
     const uid = (await _sb.auth.getUser()).data?.user?.id;
     if(!uid) return;
-    // 先讀現有的 trusted 值，不讓 saveProfile 覆蓋後台設定的信任標記
-    const {data:existProf} = await _sb.from('profiles').select('trusted').eq('id',uid).maybeSingle();
+    // 先讀現有資料：不讓 saveProfile 覆蓋後台設定的信任標記，也不讓空白值蓋掉已存在的姓名電話
+    const {data:existProf} = await _sb.from('profiles').select('name,phone,trusted').eq('id',uid).maybeSingle();
     const keepTrusted = existProf?.trusted || profile.trusted || false;
     await _sb.from('profiles').upsert({
       id: uid,
-      name: profile.name||'',
-      phone: profile.phone||'',
+      name: profile.name || existProf?.name || '',
+      phone: profile.phone || existProf?.phone || '',
       email: email,
       trusted: keepTrusted
     }, { onConflict: 'id' });
@@ -2927,7 +2927,8 @@ function persist(){
   try{ localStorage.setItem('tf_o',JSON.stringify(orders)); }catch(e){}
   try{ localStorage.setItem('tf_cfg',JSON.stringify(shopSettings)); }catch(e){}
   try{ localStorage.setItem('tf_ejs',JSON.stringify(emailjsConfig)); }catch(e){}
-  if(user?.email) saveProfileForUser(user.email, userProfile);
+  // 不在 persist() 寫回會員資料：登入當下 userProfile 可能還是空的，會把資料庫裡的姓名電話洗掉。
+  // 會員資料只在 saveProfile()（個人資料頁）與 coUpdateProfile()（結帳頁）明確存檔。
 }
 
 // ─── VIEWS ────────────────────────────────────────────────
@@ -6702,10 +6703,13 @@ _sbReady.then(() => {
     renderAuth();
     // 先把舊系統的會員資料／購物車／收藏改綁到新帳號（只有第一次登入會實際執行）
     // 最多等 8 秒：連線被廣告攔截器等擋住時，不讓它卡住後面的會員資料／購物車載入
-    await Promise.race([
-      _claimLegacyData(u.id, u.email),
-      new Promise(r => setTimeout(() => { console.warn('[claimLegacy] 逾時 8 秒，先略過，下次登入重試'); r(); }, 8000))
-    ]);
+    {
+      let _claimTimer;
+      await Promise.race([
+        _claimLegacyData(u.id, u.email).finally(() => clearTimeout(_claimTimer)),
+        new Promise(r => { _claimTimer = setTimeout(() => { console.warn('[claimLegacy] 逾時 8 秒，先略過，下次登入重試'); r(); }, 8000); })
+      ]);
+    }
     // 載入此帳號專屬的 profile(姓名、電話)
     loadProfileForUser(u.email);
     if(event==='SIGNED_IN'){
