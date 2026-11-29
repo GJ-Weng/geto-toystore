@@ -8,7 +8,7 @@
   <!-- 預先建立連線，減少首次載入延遲 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://zmglfuzeplmfyfcwnqpd.supabase.co">
+  <link rel="preconnect" href="https://www.gstatic.com/firebasejs">
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <title>Geto玩具屋 — 玩具預購平台</title>
   <meta name="description" content="Geto玩具屋，台灣玩具預購平台，GSC、BANDAI、Furyu等各大廠牌模型、景品、手辦代購。現貨與預購商品一站購齊。">
@@ -2378,7 +2378,10 @@ textarea.fi{min-height:64px;resize:vertical}
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.remove();var s=document.createElement('script');s.src='https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s)"></script>
+<!-- Firebase SDK (compat v9) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" defer></script>
 <script>
 // ─── EMOJIS & HELPERS ────────────────────────────────────
@@ -2675,6 +2678,7 @@ async function loadProfileForUser(email){
     if(data){
       userProfile = { name: data.name||'', phone: data.phone||'', trusted: data.trusted||false };
       try{ localStorage.setItem(key, JSON.stringify(userProfile)); }catch(e){}
+      try{ renderProfile(); }catch(e){}   // 若「基本資料」頁已開著，資料到了就更新畫面
     }
     // error 或 data 為 null（新用戶尚未建立 profile）→ 保持快取值
   }catch(e){ /* 無資料或未登入，用快取值 */ }
@@ -2711,13 +2715,13 @@ async function saveProfileForUser(email, profile){
     await _sbReady;
     const uid = (await _sb.auth.getUser()).data?.user?.id;
     if(!uid) return;
-    // 先讀現有的 trusted 值，不讓 saveProfile 覆蓋後台設定的信任標記
-    const {data:existProf} = await _sb.from('profiles').select('trusted').eq('id',uid).maybeSingle();
+    // 先讀現有資料：不讓 saveProfile 覆蓋後台設定的信任標記，也不讓空白值蓋掉已存在的姓名電話
+    const {data:existProf} = await _sb.from('profiles').select('name,phone,trusted').eq('id',uid).maybeSingle();
     const keepTrusted = existProf?.trusted || profile.trusted || false;
     await _sb.from('profiles').upsert({
       id: uid,
-      name: profile.name||'',
-      phone: profile.phone||'',
+      name: profile.name || existProf?.name || '',
+      phone: profile.phone || existProf?.phone || '',
       email: email,
       trusted: keepTrusted
     }, { onConflict: 'id' });
@@ -2814,6 +2818,74 @@ async function loadUserDataFromSb(){
   }catch(e){ console.warn('loadUserDataFromSb error:',e); }
 }
 
+// ─── 認領舊資料（Supabase → Firebase 遷移用）────────────────────
+// 舊資料綁在 Supabase 會員 UUID 上，Firebase 登入後 UID 不同。
+// 第一次登入時用 Email 找出舊的 profiles / carts / favourites / ip_follows，改綁到新 UID。
+// 後台用 Email 設定的「信任買家」標記也會一併合併進來。
+// 每個 UID 每台裝置只跑一次（localStorage 旗標）；失敗不設旗標，下次登入自動重試。
+async function _claimLegacyData(uid, email){
+  if(!uid || !email) return;
+  const flag = 'tf_claimed_v2_' + uid;   // v2：舊版「沒找到也標記完成」的旗標作廢，重新認領
+  try{ if(localStorage.getItem(flag)) return; }catch(e){}
+  const now = new Date().toISOString();
+  try{
+    // 1. 會員資料：document ID = uid
+    const newRef = _db.collection('profiles').doc(uid);
+    const [newSnap, byEmail] = await Promise.all([
+      newRef.get(),
+      _db.collection('profiles').where('email','==',email).get()
+    ]);
+    const oldProfs = byEmail.docs.filter(d => d.id !== uid);
+    console.info(`[claimLegacy] ${email}：新帳號資料${newSnap.exists?'已存在':'不存在'}，找到 ${oldProfs.length} 筆舊會員資料`);
+    if(oldProfs.length){
+      const m = newSnap.exists ? {...newSnap.data()} : {};
+      for(const d of oldProfs){
+        const o = d.data();
+        if(!m.name && o.name) m.name = o.name;
+        if(!m.phone && o.phone) m.phone = o.phone;
+        // 記下信任標記來自哪筆舊資料：安全規則會回頭查那筆確實是 trusted，防止客人自己改成信任買家
+        if(o.trusted && !m.trusted){ m.trusted = true; m._legacy_trust_src = d.id; }
+        if(!m.created_at && o.created_at) m.created_at = o.created_at;
+        if(!m._legacy_uid && o._legacy_uid) m._legacy_uid = o._legacy_uid;
+      }
+      Object.assign(m, { id:uid, email, trusted:!!m.trusted, updated_at:now });
+      const b = _db.batch();
+      b.set(newRef, m);
+      oldProfs.forEach(d => b.delete(d.ref));   // 刪舊筆，避免後台用 Email 查到兩筆
+      await b.commit();
+    }
+
+    // 2. 購物車 / 收藏 / 追蹤 IP：用 user_email 找舊筆，user_id 改成新 UID
+    const _union = (a=[], b=[]) => {
+      const seen = new Set(a.map(String));
+      return [...a, ...b.filter(x => !seen.has(String(x)) && seen.add(String(x)))];
+    };
+    for(const [col, field] of [['carts','items'], ['favourites','product_ids'], ['ip_follows','ips']]){
+      const snap = await _db.collection(col).where('user_email','==',email).get();
+      const olds = snap.docs.filter(d => d.data().user_id !== uid);
+      if(!olds.length) continue;
+      const curSnap = await _db.collection(col).where('user_id','==',uid).limit(1).get();
+      const cur = curSnap.empty ? null : curSnap.docs[0];
+
+      let merged = cur ? (cur.data()[field] || []) : [];
+      for(const d of olds){
+        const v = d.data()[field] || [];
+        if(col === 'carts'){ if(!merged.length && v.length) merged = v; }  // 購物車：新的有東西就保留新的，不混合
+        else merged = _union(merged, v);                                   // 收藏、追蹤：取聯集
+      }
+      const target = cur || olds[0];
+      const b = _db.batch();
+      b.set(target.ref, { user_id:uid, user_email:email, [field]:merged, updated_at:now }, { merge:true });
+      olds.forEach(d => { if(d.id !== target.id) b.delete(d.ref); });
+      await b.commit();
+    }
+
+    // 只有「確實認領到舊資料」或「新帳號已有自己的會員資料」才標記完成；
+    // 否則下次登入再找一次（例如資料晚一步才匯入），每次只多幾筆讀取
+    if(oldProfs.length || newSnap.exists){ try{ localStorage.setItem(flag, '1'); }catch(e){} }
+  }catch(e){ console.warn('[claimLegacy] 認領舊資料失敗，下次登入重試：', e.message); }
+}
+
 // 從 Supabase orders 表即時計算已下單數量
 async function _buildOrderedQtyMapFromSb(){
   if(!user?.email) return;
@@ -2856,7 +2928,8 @@ function persist(){
   try{ localStorage.setItem('tf_o',JSON.stringify(orders)); }catch(e){}
   try{ localStorage.setItem('tf_cfg',JSON.stringify(shopSettings)); }catch(e){}
   try{ localStorage.setItem('tf_ejs',JSON.stringify(emailjsConfig)); }catch(e){}
-  if(user?.email) saveProfileForUser(user.email, userProfile);
+  // 不在 persist() 寫回會員資料：登入當下 userProfile 可能還是空的，會把資料庫裡的姓名電話洗掉。
+  // 會員資料只在 saveProfile()（個人資料頁）與 coUpdateProfile()（結帳頁）明確存檔。
 }
 
 // ─── VIEWS ────────────────────────────────────────────────
@@ -5673,22 +5746,352 @@ function showConfirmPage({stockOrderNum='', preOrderNum='', stockDep=0, preDep=0
 function openOrderModal(){ goCheckout(); }
 function closeOrderModal(){}
 
-// ─── SUPABASE ──────────────────────────────────────────────
-let _sb = null;
-const _sbReady = new Promise(resolve => {
-  const _giveUp = setTimeout(() => { console.warn('[sbReady] timeout'); resolve(null); }, 5000);
-  const _tryInit = () => {
-    if (window.supabase) {
-      clearTimeout(_giveUp);
-      _sb = window.supabase.createClient(
-        'https://zmglfuzeplmfyfcwnqpd.supabase.co',
-        'sb_publishable_8oYMVwCu6yGy-FFMcYINRQ_F89dHuzY'
-      );
-      resolve(_sb);
-    } else { setTimeout(_tryInit, 20); }
+// ─── FIREBASE + SUPABASE-COMPATIBLE ADAPTER ──────────────────
+// 以 Firebase Firestore + Auth 取代 Supabase，對外保持 _sb.from() / _sb.auth / _sb.storage 介面完全相容
+// 新圖片用 Cloudinary 上傳；舊 Supabase Storage 圖片 URL 保持原樣繼續引用
+const _firebaseConfig = {
+  apiKey: "AIzaSyAqAfqXtVMH11FjerttpBvfqh8lIjAwFBs",
+  authDomain: "getotoy23-8f53f.firebaseapp.com",
+  projectId: "getotoy23-8f53f",
+  storageBucket: "getotoy23-8f53f.firebasestorage.app",
+  messagingSenderId: "578354590196",
+  appId: "1:578354590196:web:83d9acef706ce1caa649a1",
+  measurementId: "G-1MG98ZRDVS"
+};
+firebase.initializeApp(_firebaseConfig);
+const _db   = firebase.firestore();
+const _auth = firebase.auth();
+// Firebase 重新整理頁面後，要等一下才會恢復登入狀態；getUser/getSession 先等它確認完
+const _authReady = new Promise(resolve => { const un = _auth.onAuthStateChanged(() => { un(); resolve(); }); });
+
+// ── Cloudinary 上傳（新圖片）──────────────────────────────────
+const _CLOUD_NAME   = 'r1gcwk0x';
+const _CLOUD_PRESET = 'geto_products';
+const _uploadedUrls = new Map(); // fileName → Cloudinary URL（讓 getPublicUrl 可立即取得）
+
+async function _uploadToCloudinary(blob, fileName){
+  const fd = new FormData();
+  fd.append('file', blob, fileName);
+  fd.append('upload_preset', _CLOUD_PRESET);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${_CLOUD_NAME}/image/upload`, { method:'POST', body:fd });
+  if(!res.ok) throw new Error('Cloudinary 上傳失敗：' + res.status);
+  const json = await res.json();
+  return json.secure_url;
+}
+
+// ── 自動遞增整數 ID（相容 Supabase serial primary key）────────
+async function _nextId(col){
+  const ref = _db.collection('_counters').doc(col);
+  return _db.runTransaction(async tx => {
+    const doc = await tx.get(ref);
+    const next = doc.exists ? (doc.data().next || 1) : 1;
+    tx.set(ref, {next: next + 1}, {merge: true});
+    return next;
+  });
+}
+
+// ── Supabase-相容 Query Builder ──────────────────────────────
+class FbQB {
+  constructor(col){
+    this._col=col; this._w=[]; this._oCol=null; this._oAsc=false;
+    this._lim=null; this._op=null; this._data=null; this._ck=null;
+    this._single=false; this._maybe=false; this._rS=null; this._rE=null;
+  }
+  // insert/update/upsert 後面接 .select() 只是「要回傳資料」，不能把寫入改成查詢
+  select(cols='*'){ if(!this._op) this._op='select'; return this; }
+  eq(col,val){ this._w.push({t:'eq',col,val}); return this; }
+  neq(col,val){ this._w.push({t:'neq',col,val}); return this; }
+  in(col,vals){ this._w.push({t:'in',col,vals}); return this; }
+  not(col,op,val){ this._w.push({t:'not',col,op,val}); return this; }
+  contains(col,val){ this._w.push({t:'arr',col,val}); return this; }
+  order(col,opts={}){ this._oCol=col; this._oAsc=opts.ascending!==false; return this; }
+  range(s,e){ this._rS=s; this._rE=e; return this; }
+  limit(n){ this._lim=n; return this; }
+  single(){ this._single=true; this._maybe=false; return this; }
+  maybeSingle(){ this._single=true; this._maybe=true; return this; }
+  insert(d){ this._op='insert'; this._data=Array.isArray(d)?d[0]:d; return this; }
+  update(d){ this._op='update'; this._data=d; return this; }
+  upsert(d,opts={}){ this._op='upsert'; this._data=Array.isArray(d)?d[0]:d; this._ck=opts.onConflict||null; return this; }
+  delete(){ this._op='delete'; return this; }
+  then(res,rej){ return this._run().then(res,rej); }
+
+  // Client-side filter（處理 neq / not / array-contains-any）
+  _cf(rows){
+    return rows.filter(r => {
+      for(const c of this._w){
+        if(c.t==='neq' && r[c.col]===c.val) return false;
+        if(c.t==='not' && c.op==='is' && c.val===null && r[c.col]==null) return false;
+        if(c.t==='arr'){
+          const arr=r[c.col]||[];
+          const vals=Array.isArray(c.val)?c.val:[c.val];
+          if(!vals.some(v=>arr.includes(v)||arr.includes(String(v))||arr.includes(Number(v)))) return false;
+        }
+      }
+      return true;
+    });
+  }
+  // Client-side sort
+  _cs(rows){
+    if(!this._oCol) return rows;
+    return [...rows].sort((a,b)=>{
+      const va=a[this._oCol]??'', vb=b[this._oCol]??'';
+      return this._oAsc ? (va>vb?1:va<vb?-1:0) : (va<vb?1:va>vb?-1:0);
+    });
+  }
+
+  async _run(){
+    try{
+      const col=_db.collection(this._col);
+      if(this._op==='insert') return await this._ins(col);
+      if(this._op==='upsert') return await this._ups(col);
+      if(this._op==='update') return await this._upd(col);
+      if(this._op==='delete') return await this._del(col);
+      return await this._sel(col);
+    }catch(e){
+      console.error('[FB]', this._col, this._op, e.message);
+      // 連不上 Firestore（多半是廣告攔截器擋住、或網路斷線）→ 只提示一次
+      if(e.code==='unavailable' && !window._fbBlockedHinted){
+        window._fbBlockedHinted = true;
+        try{ showToast('⚠️ 資料連線失敗，若有開啟廣告攔截器，請對本站停用後重新整理', 6000); }catch(_){}
+      }
+      return {data:null, error:{message:e.message, code:e.code}};
+    }
+  }
+
+  async _sel(col){
+    // 優化 1：eq('id',val) + single → 直接 doc().get()
+    const eqId=this._w.find(c=>c.t==='eq'&&c.col==='id');
+    if(eqId && this._w.filter(c=>c.t==='eq').length===1 && this._w.length===1 && this._single){
+      const snap=await col.doc(String(eqId.val)).get();
+      if(!snap.exists) return this._maybe?{data:null,error:null}:{data:null,error:{message:'Not found'}};
+      return {data:{...snap.data(),_docId:snap.id},error:null};
+    }
+    // 優化 2：in('id',[...]) → batch get by doc IDs
+    const inId=this._w.find(c=>c.t==='in'&&c.col==='id');
+    if(inId){
+      const restW=this._w.filter(c=>!(c.t==='in'&&c.col==='id'));
+      let all=[];
+      const ids=inId.vals;
+      for(let i=0;i<ids.length;i+=10){
+        const snaps=await Promise.all(ids.slice(i,i+10).map(id=>col.doc(String(id)).get()));
+        all=all.concat(snaps.filter(s=>s.exists).map(s=>({...s.data(),_docId:s.id})));
+      }
+      // 套用其餘 eq 條件（client-side）
+      all=all.filter(r=>restW.filter(c=>c.t==='eq').every(c=>r[c.col]===c.val));
+      all=this._cf(all);
+      all=this._cs(all);
+      return {data:all,error:null,count:all.length};
+    }
+
+    // 一般查詢：eq + single array-contains 送 Firestore；其餘 client-side
+    const hasEq=this._w.some(c=>c.t==='eq');
+    let q=col;
+    for(const c of this._w){
+      if(c.t==='eq') q=q.where(c.col,'==',c.val);
+      else if(c.t==='arr'&&!Array.isArray(c.val)) q=q.where(c.col,'array-contains',c.val);
+    }
+    // orderBy：無 eq filter 時才放 Firestore 層（有 filter 時 client-side 排序，避免複合索引要求）
+    if(this._oCol && !hasEq) q=q.orderBy(this._oCol, this._oAsc?'asc':'desc');
+    if(this._lim && !hasEq) q=q.limit(this._lim);
+
+    const snap=await q.get();
+    let rows=snap.docs.map(d=>({...d.data(),_docId:d.id}));
+    rows=this._cf(rows);
+    rows=this._cs(rows);
+    if(this._rS!=null) rows=rows.slice(this._rS, (this._rE??rows.length)+1);
+    if(this._lim&&hasEq) rows=rows.slice(0,this._lim);
+
+    if(this._single){
+      if(!rows.length) return this._maybe?{data:null,error:null}:{data:null,error:{message:'Not found'}};
+      return {data:rows[0],error:null};
+    }
+    return {data:rows,error:null,count:rows.length};
+  }
+
+  async _ins(col){
+    const r={...this._data};
+    if(r.id==null) r.id=await _nextId(this._col);
+    if(!r.created_at) r.created_at=new Date().toISOString();
+    r.updated_at=new Date().toISOString();
+    await col.doc(String(r.id)).set(r);
+    return {data:r,error:null};
+  }
+
+  async _ups(col){
+    const r={...this._data};
+    if(this._ck && r[this._ck]!==undefined){
+      const snap=await col.where(this._ck,'==',r[this._ck]).limit(1).get();
+      if(!snap.empty){
+        r.updated_at=new Date().toISOString();
+        await snap.docs[0].ref.set(r,{merge:true});
+        return {data:{...snap.docs[0].data(),...r},error:null};
+      }
+    }
+    if(r.id==null) r.id=await _nextId(this._col);
+    if(!r.created_at) r.created_at=new Date().toISOString();
+    r.updated_at=new Date().toISOString();
+    await col.doc(String(r.id)).set(r,{merge:true});
+    return {data:r,error:null};
+  }
+
+  async _upd(col){
+    // 優化：eq('id',val) 唯一條件 → 直接 doc().update()
+    const eqId=this._w.find(c=>c.t==='eq'&&c.col==='id');
+    if(eqId && this._w.length===1){
+      const upd={...this._data,updated_at:new Date().toISOString()};
+      try{ await col.doc(String(eqId.val)).update(upd); }
+      catch(e){ await col.doc(String(eqId.val)).set(upd,{merge:true}); } // doc 不存在時 fallback set
+      return {data:upd,error:null};
+    }
+    // 一般：用第一個 eq 條件做 Firestore query，其餘 client-side filter
+    const eqConds=this._w.filter(c=>c.t==='eq');
+    let q=col;
+    if(eqConds.length>0) q=q.where(eqConds[0].col,'==',eqConds[0].val);
+    const snap=await q.get();
+    let docs=snap.docs.filter(d=>{
+      const r=d.data();
+      return eqConds.slice(1).every(c=>r[c.col]===c.val) &&
+             this._w.filter(c=>c.t==='neq').every(c=>r[c.col]!==c.val);
+    });
+    if(!docs.length) return {data:[],error:null};
+    const upd={...this._data,updated_at:new Date().toISOString()};
+    const batch=_db.batch();
+    docs.forEach(d=>batch.update(d.ref,upd));
+    await batch.commit();
+    return {data:docs.map(d=>({...d.data(),...upd,_docId:d.id})),error:null};
+  }
+
+  async _del(col){
+    // in('id',[...]) → batch delete by doc IDs
+    const inId=this._w.find(c=>c.t==='in'&&c.col==='id');
+    if(inId){
+      const batch=_db.batch();
+      inId.vals.forEach(id=>batch.delete(col.doc(String(id))));
+      await batch.commit();
+      return {data:null,error:null};
+    }
+    // eq('id',val) → 直接 doc delete
+    const eqId=this._w.find(c=>c.t==='eq'&&c.col==='id');
+    if(eqId && this._w.length===1){
+      await col.doc(String(eqId.val)).delete();
+      return {data:null,error:null};
+    }
+    // 一般：query then batch delete
+    let q=col;
+    for(const c of this._w){ if(c.t==='eq') q=q.where(c.col,'==',c.val); }
+    const snap=await q.get();
+    const batch=_db.batch();
+    snap.docs.forEach(d=>batch.delete(d.ref));
+    await batch.commit();
+    return {data:null,error:null};
+  }
+}
+
+// ── Firebase 認證錯誤中文化 ───────────────────────────────────
+function _fbMsg(code){
+  const m={
+    'auth/user-not-found':'找不到此 Email 帳號',
+    'auth/wrong-password':'密碼錯誤',
+    'auth/invalid-credential':'帳號或密碼不正確',
+    'auth/invalid-login-credentials':'帳號或密碼不正確',
+    'auth/email-already-in-use':'此 Email 已被註冊',
+    'auth/weak-password':'密碼至少需要 6 位字元',
+    'auth/invalid-email':'Email 格式不正確',
+    'auth/too-many-requests':'嘗試次數過多，請稍後再試',
+    'auth/popup-closed-by-user':'登入視窗被關閉',
+    'auth/cancelled-popup-request':'登入已取消',
+    'auth/network-request-failed':'網路連線失敗',
+    'auth/operation-not-allowed':'此登入方式未啟用，請聯絡管理員',
   };
-  _tryInit();
-});
+  return m[code]||'登入失敗，請再試一次';
+}
+
+// ── 主 _sb 物件（所有既有程式碼呼叫 _sb.from / _sb.auth / _sb.storage 均由此接手）──
+const _sb = {
+  from(col){ return new FbQB(col); },
+
+  auth:{
+    async getUser(){
+      await _authReady;
+      const u=_auth.currentUser;
+      if(!u) return {data:{user:null}};
+      return {data:{user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}}};
+    },
+    async getSession(){
+      await _authReady;
+      const u=_auth.currentUser;
+      if(!u) return {data:{session:null}};
+      return {data:{session:{user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}}}};
+    },
+    async signOut(){ await _auth.signOut(); return {error:null}; },
+    async signInWithPassword({email,password}){
+      try{
+        const c=await _auth.signInWithEmailAndPassword(email,password);
+        const u={id:c.user.uid,email:c.user.email,user_metadata:{full_name:c.user.displayName,avatar_url:c.user.photoURL}};
+        return {data:{user:u,session:{user:u}},error:null};
+      }catch(e){ return {data:null,error:{message:_fbMsg(e.code),code:e.code}}; }
+    },
+    async signUp({email,password,options}){
+      try{
+        const c=await _auth.createUserWithEmailAndPassword(email,password);
+        const name=options?.data?.full_name||email.split('@')[0];
+        if(name) await c.user.updateProfile({displayName:name});
+        const u={id:c.user.uid,email:c.user.email,user_metadata:{full_name:name,avatar_url:null}};
+        // 返回 session 表示直接登入成功（Firebase 無需 email 驗證即可立即使用）
+        return {data:{user:u,session:{user:u}},error:null};
+      }catch(e){ return {data:null,error:{message:_fbMsg(e.code),code:e.code}}; }
+    },
+    async signInWithOAuth({provider,options}){
+      try{
+        const p=new firebase.auth.GoogleAuthProvider();
+        p.addScope('email'); p.addScope('profile');
+        await _auth.signInWithPopup(p);
+        return {data:{},error:null};
+      }catch(e){ return {data:null,error:{message:e.message,code:e.code}}; }
+    },
+    onAuthStateChange(cb){
+      _auth.onAuthStateChanged(u=>{
+        if(u){
+          const session={user:{id:u.uid,email:u.email,user_metadata:{full_name:u.displayName,avatar_url:u.photoURL}}};
+          cb('SIGNED_IN',session);
+        } else {
+          cb('SIGNED_OUT',null);
+        }
+      });
+      return {data:{subscription:{unsubscribe:()=>{}}}};
+    },
+  },
+
+  storage:{
+    from(bucket){
+      return {
+        // 新上傳 → Cloudinary；舊 Supabase 圖片 → 原 URL 不動
+        getPublicUrl(path){
+          if(_uploadedUrls.has(path)){
+            const url=_uploadedUrls.get(path);
+            _uploadedUrls.delete(path);
+            return {data:{publicUrl:url}};
+          }
+          return {data:{publicUrl:`https://zmglfuzeplmfyfcwnqpd.supabase.co/storage/v1/object/public/${bucket}/${path}`}};
+        },
+        async upload(fileName,blob,opts){
+          try{
+            const url=await _uploadToCloudinary(blob,fileName);
+            _uploadedUrls.set(fileName,url);
+            return {data:{path:fileName,fullPath:url},error:null};
+          }catch(e){ return {data:null,error:{message:e.message}}; }
+        },
+        async remove(files){
+          // Cloudinary 刪圖需 signed API（後台刪除），此處跳過（Supabase 舊圖片保持原樣）
+          console.warn('[FB] storage.remove 跳過 — Cloudinary 圖片由後台管理');
+          return {data:null,error:null};
+        }
+      };
+    }
+  }
+};
+
+const _sbReady = Promise.resolve(_sb);
 
 // ─── 從 Supabase 同步商品 ─────────────────────────────────
 async function syncProductsFromSupabase(){
@@ -6186,22 +6589,27 @@ async function loginWithEmail(){
     }
 
     // 登入失敗，判斷是「密碼錯誤」還是「帳號不存在」還是「Google 帳號衝突」
+    // 相容 Firebase error code + Supabase error message
+    const errCode = signInErr?.code || '';
     const errMsg = (signInErr?.message||'').toLowerCase();
-    // 帳號已存在但用 Google 登入（Supabase 回傳 invalid credentials 但其實是 OAuth only 帳號）
-    // 或純粹密碼錯誤的情況，都先嘗試顯示密碼錯誤提示
-    if(errMsg.includes('invalid login') || errMsg.includes('invalid credentials') || errMsg.includes('email not confirmed')){
-      if(errEl){ errEl.textContent='密碼錯誤，或此信箱是用 Google 登入建立的，請改用上方 Google 登入按鈕。'; errEl.style.display=''; }
-      pwEl?.focus();
-      return;
-    }
-    // user already registered（signUp 衝突攔截）
-    if(errMsg.includes('already registered') || errMsg.includes('user already exists')){
+
+    // email-already-in-use：signUp 衝突（Firebase）或 Supabase 同類錯誤
+    if(errCode==='auth/email-already-in-use' || errMsg.includes('already registered') || errMsg.includes('user already exists')){
       if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請聯絡客服。'; errEl.style.display=''; }
       return;
     }
 
-    // 帳號不存在 → 自動引導註冊
-    const confirmReg = confirm(`此信箱（${email}）尚未註冊。\n是否立即建立新帳號？`);
+    // 密碼錯誤（Firebase: wrong-password / invalid-credential；Supabase: invalid login/credentials）
+    if(errCode==='auth/wrong-password' || errMsg.includes('invalid login') || errMsg.includes('invalid credentials') || errMsg.includes('email not confirmed')){
+      if(errEl){ errEl.textContent='密碼錯誤，或此信箱是用 Google 登入建立的，請改用上方 Google 登入按鈕。'; errEl.style.display=''; }
+      pwEl?.focus();
+      return;
+    }
+
+    // auth/invalid-credential：Firebase 新版對「帳號不存在」和「密碼錯誤」統一回傳此碼（防用戶列舉）
+    // 策略：引導嘗試註冊，若信箱已存在則 signUp 會回傳 auth/email-already-in-use 再提示
+    // auth/user-not-found 或其他未知錯誤 → 同樣引導到「是否要建立新帳號」
+    const confirmReg = confirm(`此信箱（${email}）尚未註冊，或密碼不正確。\n是否立即建立新帳號？（若已有帳號請按「取消」後改用 Google 登入）`);
     if(!confirmReg) return;
 
     const { data: signUpData, error: signUpErr } = await _sb.auth.signUp({
@@ -6214,8 +6622,9 @@ async function loginWithEmail(){
     });
 
     if(signUpErr){
+      const _sErrCode = signUpErr.code || '';
       const _sErr = (signUpErr.message||'').toLowerCase();
-      if(_sErr.includes('already registered') || _sErr.includes('user already exists')){
+      if(_sErrCode==='auth/email-already-in-use' || _sErr.includes('already registered') || _sErr.includes('user already exists')){
         if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請聯絡客服。'; errEl.style.display=''; }
       } else {
         if(errEl){ errEl.textContent='註冊失敗：'+signUpErr.message; errEl.style.display=''; }
@@ -6223,13 +6632,14 @@ async function loginWithEmail(){
       return;
     }
 
-    // Supabase 部分設定需要 Email 確認才能登入
-    if(signUpData?.user && !signUpData.session){
+    // Firebase 預設不需 email 確認，signUp 成功後 session 立即存在
+    if(signUpData?.session){
+      // onAuthStateChange 會接手後續登入流程
+      showToast('🎉 帳號建立成功，歡迎加入！');
+    } else if(signUpData?.user && !signUpData.session){
+      // 若後台設定了 email 驗證（罕見）
       showToast('📧 確認信已寄出！請至信箱點擊連結後即可登入', 5000);
       if(errEl){ errEl.textContent='請至您的信箱（'+email+'）點擊確認連結，完成驗證後即可登入。'; errEl.style.display=''; errEl.style.color='#16a34a'; }
-    } else if(signUpData?.session){
-      // 若 Supabase 設定允許直接登入（autoConfirm），onAuthStateChange 會接手
-      showToast('🎉 帳號建立成功，歡迎加入！');
     }
   } catch(e){
     if(errEl){ errEl.textContent='發生錯誤，請稍後再試'; errEl.style.display=''; }
@@ -6281,7 +6691,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#uw'))closeUMenu();}
 
 // 監聽登入狀態變化（等 supabase async 載入後才掛接）
 _sbReady.then(() => {
-  _sb.auth.onAuthStateChange((event, session) => {
+  _sb.auth.onAuthStateChange(async (event, session) => {
   if(session?.user){
     const u = session.user;
     user = {
@@ -6289,11 +6699,20 @@ _sbReady.then(() => {
       email: u.email,
       photo: u.user_metadata?.avatar_url || null,
     };
-    // 載入此帳號專屬的 profile(姓名、電話)
-    loadProfileForUser(u.email);
     persist();
     closeAuth();
     renderAuth();
+    // 先把舊系統的會員資料／購物車／收藏改綁到新帳號（只有第一次登入會實際執行）
+    // 最多等 8 秒：連線被廣告攔截器等擋住時，不讓它卡住後面的會員資料／購物車載入
+    {
+      let _claimTimer;
+      await Promise.race([
+        _claimLegacyData(u.id, u.email).finally(() => clearTimeout(_claimTimer)),
+        new Promise(r => { _claimTimer = setTimeout(() => { console.warn('[claimLegacy] 逾時 8 秒，先略過，下次登入重試'); r(); }, 8000); })
+      ]);
+    }
+    // 載入此帳號專屬的 profile(姓名、電話)
+    loadProfileForUser(u.email);
     if(event==='SIGNED_IN'){
       showToast('👋 歡迎，'+user.name.split(' ')[0]+'！');
       // 登入後從 Supabase 載入購物車、收藏、IP追蹤
@@ -6316,13 +6735,17 @@ _sbReady.then(() => {
     // 用 setTimeout 等 isAdmin() 所需的 user 物件確實設定完畢後再執行
     setTimeout(()=>{
       if(isAdmin()){
-        // 立刻顯示訂單角標（從 Supabase 直接抓，不等後台開啟）
-        _refreshAdminOrderBadge();
-        // 初始化已知訂單清單（非同步，不阻塞畫面）並立刻做一次新訂單掃描
-        _initKnownOrdersFromServer().then(()=>{
-          _checkNewOrders();          // 立刻掃一次
-          startNewOrderPoller();      // 啟動背景輪詢（內部有防重複啟動保護）
-        });
+        if(_canListenOrders()){
+          // 即時監聽：第一次收到的資料同時負責顯示角標＋建立已知訂單清單，不用另外查三次
+          startNewOrderPoller();
+        } else {
+          // 備援：輪詢模式
+          _refreshAdminOrderBadge();
+          _initKnownOrdersFromServer().then(()=>{
+            _checkNewOrders();          // 立刻掃一次
+            startNewOrderPoller();      // 啟動背景輪詢（內部有防重複啟動保護）
+          });
+        }
       }
     }, 300);
   } else {
@@ -6346,14 +6769,41 @@ let _knownNewOrderIds = null;    // 已知的 new 狀態訂單 id set
 let _originalTitle = document.title;
 let _titleBlink = null;
 
-// 開始輪詢（內部有防重複保護；從 onAuthStateChange 或 openAdmin 都可安全呼叫）
+let _newOrderUnsub = null;       // Firestore onSnapshot 取消函式（即時監聽模式）
+const _canListenOrders = () => typeof _db !== 'undefined' && _db && typeof _db.collection === 'function';
+
+// 開始監聽新訂單（內部有防重複保護；從 onAuthStateChange 或 openAdmin 都可安全呼叫）
+// 優先用 Firestore 即時監聽：只有訂單新增／狀態變動才計費，取代每 60 秒整批重讀
+// 監聽失敗（例如權限不足、Firestore 無法使用）時，自動退回原本的 60 秒輪詢
 function startNewOrderPoller(){
-  if(_newOrderPoller) return; // 已在跑，不重複啟動
+  if(_newOrderPoller || _newOrderUnsub) return; // 已在跑，不重複啟動
+  if(_canListenOrders()){
+    try{
+      _newOrderUnsub = _db.collection('orders').where('status','==','new').onSnapshot(snap=>{
+        const data = snap.docs.map(d=>({...d.data(), _docId:d.id}))
+          .sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+        _processNewOrders(data);
+      }, err=>{
+        console.warn('[newOrderListener] 即時監聽失敗，改用 60 秒輪詢：', err.message);
+        _newOrderUnsub = null;
+        _startOrderPolling();
+      });
+      return;
+    }catch(e){
+      console.warn('[newOrderListener] 無法啟動即時監聽，改用 60 秒輪詢：', e.message);
+      _newOrderUnsub = null;
+    }
+  }
+  _startOrderPolling();
+}
+function _startOrderPolling(){
+  if(_newOrderPoller) return;
   _newOrderPoller = setInterval(_checkNewOrders, 60000); // 每60秒查一次
 }
 
-// 停止輪詢（登出或關閉後台時呼叫）
+// 停止監聽／輪詢（登出或關閉後台時呼叫）
 function stopNewOrderPoller(){
+  if(_newOrderUnsub){ try{ _newOrderUnsub(); }catch(e){} _newOrderUnsub=null; }
   if(_newOrderPoller){ clearInterval(_newOrderPoller); _newOrderPoller=null; }
   _stopTitleBlink();
   // 登出時隱藏管理員訂單角標
@@ -6384,7 +6834,7 @@ function _initKnownOrders(){
   _knownNewOrderIds = new Set(newOrders.map(o=>String(o.id)));
 }
 
-// 實際查詢有沒有新訂單
+// 輪詢模式：實際查詢有沒有新訂單（即時監聽失敗時的備援）
 async function _checkNewOrders(){
   if(!isAdmin()) return;
   try{
@@ -6394,8 +6844,18 @@ async function _checkNewOrders(){
       .eq('status','new')
       .order('created_at',{ascending:false});
     if(!data) return;
+    _processNewOrders(data);
+  } catch(e){ console.warn('[newOrderPoller]', e); }
+}
 
-    // 每次輪詢都同步更新角標數字
+// 處理目前所有「新訂單」：更新角標、找出沒見過的訂單並通知（輪詢與即時監聽共用）
+function _processNewOrders(data){
+  if(!isAdmin()) return;
+  try{
+    const wrap = document.getElementById('adminOrderBellWrap');
+    if(wrap) wrap.style.display = '';
+
+    // 每次都同步更新角標數字
     const badge = document.getElementById('adminOrderBadge');
     if(badge){
       if(data.length > 0){
@@ -6404,6 +6864,12 @@ async function _checkNewOrders(){
       } else {
         badge.style.display = 'none';
       }
+    }
+
+    // 第一次收到資料（即時監聽剛啟動）→ 當作基準清單，不通知
+    if(_knownNewOrderIds === null){
+      _knownNewOrderIds = new Set(data.map(o=>String(o.id)));
+      return;
     }
 
     // 找出之前沒見過的 id
@@ -6423,7 +6889,7 @@ async function _checkNewOrders(){
     // 觸發通知
     _notifyNewOrders(incoming);
 
-  } catch(e){ console.warn('[newOrderPoller]', e); }
+  } catch(e){ console.warn('[processNewOrders]', e); }
 }
 
 // 顯示通知
@@ -6443,7 +6909,12 @@ function _notifyNewOrders(orders){
   // 4. 如果訂單列表頁面是開著的，自動重新整理
   const tab3 = document.getElementById('tab3');
   if(tab3 && tab3.style.display !== 'none'){
-    renderOrderList();
+    if(_newOrderUnsub){
+      // 即時監聽模式：新訂單已是完整資料並已補進 _allAdminOrders，直接重畫，不重讀全部訂單
+      _aoRenderStats(); _aoRenderTabs(); _aoRenderCards(); updatePaymentBell();
+    } else {
+      renderOrderList();
+    }
   }
 }
 
