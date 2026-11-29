@@ -5833,6 +5833,14 @@ async function _nextId(col){
   });
 }
 
+// ── 商品版本號 ─────────────────────────────────────────────────
+// 商品有任何新增／修改／刪除（含客人下單扣庫存）就更新 _meta/products.v
+// 訪客快取過期時先只讀這 1 筆：版本沒變就繼續用快取，不必重讀全部商品
+function _bumpProductsVersion(){
+  _db.collection('_meta').doc('products').set({ v: Date.now() })
+    .catch(e => console.warn('[productsVersion] 更新失敗：', e.message));
+}
+
 // ── Supabase-相容 Query Builder ──────────────────────────────
 class FbQB {
   constructor(col){
@@ -5885,10 +5893,14 @@ class FbQB {
   async _run(){
     try{
       const col=_db.collection(this._col);
-      if(this._op==='insert') return await this._ins(col);
-      if(this._op==='upsert') return await this._ups(col);
-      if(this._op==='update') return await this._upd(col);
-      if(this._op==='delete') return await this._del(col);
+      if(['insert','upsert','update','delete'].includes(this._op)){
+        const r = this._op==='insert' ? await this._ins(col)
+                : this._op==='upsert' ? await this._ups(col)
+                : this._op==='update' ? await this._upd(col)
+                : await this._del(col);
+        if(this._col==='products' && !r.error) _bumpProductsVersion();
+        return r;
+      }
       return await this._sel(col);
     }catch(e){
       console.error('[FB]', this._col, this._op, e.message);
@@ -6142,6 +6154,20 @@ const _sbReady = Promise.resolve(_sb);
 async function syncProductsFromSupabase(){
   try {
     await _sbReady;
+    // 先只讀 1 筆版本號：版本沒變且本機有快取 → 沿用快取，省下整批商品讀取
+    let _metaV = null;
+    try{
+      const _ms = await _db.collection('_meta').doc('products').get();
+      _metaV = String(_ms.exists ? (_ms.data().v || 0) : 0);
+      if(products.length
+         && localStorage.getItem('tf_p_ver') === _CACHE_VERSION
+         && localStorage.getItem('tf_p_meta_v') === _metaV){
+        try{ localStorage.setItem('tf_p_ts', String(Date.now())); }catch(e){}
+        if(user) checkIpNotifications();
+        renderShop(); updCounts(); _restoreHashPage();
+        return;
+      }
+    }catch(e){ console.warn('[productsVersion] 讀取失敗，改為完整載入：', e.message); }
     // 直接解構 {data,error}，避免 Promise.race + Supabase builder 不相容問題
     // 只拉商品列表所需欄位（排除 description 這種大欄位），加速首頁載入
     const LISTING_COLS = 'id,name,brand,price,deposit,limit_qty,type,deadline,arrival,ip,form,variants,specs,emoji,image_url,variant_prices,variant_stocks,status,is_new,is_r18,order_count,stock,stock_status,created_at';
@@ -6217,6 +6243,7 @@ async function syncProductsFromSupabase(){
       }
       localStorage.setItem('tf_p_ts',  String(Date.now()));
       localStorage.setItem('tf_p_ver', _CACHE_VERSION);
+      if(_metaV !== null) localStorage.setItem('tf_p_meta_v', _metaV);
     } catch(storErr){ console.warn('localStorage write error:', storErr.name); }
 
     if(user) checkIpNotifications(); // 商品載入後重新檢查 IP 通知
