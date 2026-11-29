@@ -5847,6 +5847,11 @@ class FbQB {
       return await this._sel(col);
     }catch(e){
       console.error('[FB]', this._col, this._op, e.message);
+      // 連不上 Firestore（多半是廣告攔截器擋住、或網路斷線）→ 只提示一次
+      if(e.code==='unavailable' && !window._fbBlockedHinted){
+        window._fbBlockedHinted = true;
+        try{ showToast('⚠️ 資料連線失敗，若有開啟廣告攔截器，請對本站停用後重新整理', 6000); }catch(_){}
+      }
       return {data:null, error:{message:e.message, code:e.code}};
     }
   }
@@ -6696,7 +6701,11 @@ _sbReady.then(() => {
     closeAuth();
     renderAuth();
     // 先把舊系統的會員資料／購物車／收藏改綁到新帳號（只有第一次登入會實際執行）
-    await _claimLegacyData(u.id, u.email);
+    // 最多等 8 秒：連線被廣告攔截器等擋住時，不讓它卡住後面的會員資料／購物車載入
+    await Promise.race([
+      _claimLegacyData(u.id, u.email),
+      new Promise(r => setTimeout(() => { console.warn('[claimLegacy] 逾時 8 秒，先略過，下次登入重試'); r(); }, 8000))
+    ]);
     // 載入此帳號專屬的 profile(姓名、電話)
     loadProfileForUser(u.email);
     if(event==='SIGNED_IN'){
