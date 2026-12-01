@@ -5904,10 +5904,19 @@ class FbQB {
     try{
       const col=_db.collection(this._col);
       if(['insert','upsert','update','delete'].includes(this._op)){
-        const r = this._op==='insert' ? await this._ins(col)
-                : this._op==='upsert' ? await this._ups(col)
-                : this._op==='update' ? await this._upd(col)
-                : await this._del(col);
+        const job = this._op==='insert' ? this._ins(col)
+                  : this._op==='upsert' ? this._ups(col)
+                  : this._op==='update' ? this._upd(col)
+                  : this._del(col);
+        // 寫入最多等 20 秒：連線被廣告攔截器擋住時，Firestore 會一直等不回應，改成明確回報失敗
+        let _t;
+        const r = await Promise.race([
+          job.finally(()=>clearTimeout(_t)),
+          new Promise(res=>{ _t=setTimeout(()=>{
+            try{ showToast('⚠️ 儲存逾時：連線可能被廣告攔截器擋住。請重新整理確認是否已存入，再決定是否重試', 8000); }catch(_){}
+            res({data:null,error:{message:'儲存逾時（連線可能被擋）',code:'timeout'}});
+          }, 20000); })
+        ]);
         if(this._col==='products' && !r.error) _bumpProductsVersion();
         return r;
       }
