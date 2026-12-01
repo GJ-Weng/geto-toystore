@@ -2410,19 +2410,25 @@ function parseLimit(limitStr){
 
 // 判斷是否已過結單日(結單當天 23:59:59 仍可購買，隔天起才關閉)
 function isDeadlinePassed(deadline){
-  if(!deadline) return false;
-  // 支援 'YYYY-MM-DD' 和 'YYYY-MM-DD HH:MM' 兩種格式
-  const parts = deadline.trim().split(' ');
-  const [y,m,d] = parts[0].split('-').map(Number);
-  if(parts[1]){
-    // 有指定時間
-    const [hh,mm] = parts[1].split(':').map(Number);
-    const cutoff = new Date(y, m-1, d, hh, mm, 0, 0);
-    return new Date() > cutoff;
+  const cutoff = _deadlineCutoff(deadline);
+  return cutoff ? new Date() > cutoff : false;
+}
+// 解析結單時間，支援：'YYYY-MM-DD'、'YYYY/MM/DD'、'YYYY-MM-DD HH:MM'、
+// ISO 格式 'YYYY-MM-DDTHH:MM:SS(+08:00)'（從 Supabase 搬來的資料可能是這種）、Firestore Timestamp
+function _deadlineCutoff(deadline){
+  if(!deadline) return null;
+  if(typeof deadline === 'object' && typeof deadline.toDate === 'function') return deadline.toDate();
+  const str = String(deadline).trim();
+  // 帶時區的 ISO 字串（含 Z 或 +08:00）→ 交給 Date 解析
+  if(/T\d{2}:\d{2}/.test(str) && /(Z|[+-]\d{2}:?\d{2})$/.test(str)){
+    const d = new Date(str);
+    return isNaN(d) ? null : d;
   }
-  // 無時間 → 當天 23:59:59（舊資料相容）
-  const cutoff = new Date(y, m-1, d, 23, 59, 59, 999);
-  return new Date() > cutoff;
+  const m = str.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if(!m) return null;
+  const [,y,mo,d,hh,mm] = m.map(v=>v===undefined?undefined:Number(v));
+  // 有指定時間 → 該時間截止；無時間 → 當天 23:59:59（結單當天仍可購買）
+  return hh!==undefined ? new Date(y, mo-1, d, hh, mm, 0, 0) : new Date(y, mo-1, d, 23, 59, 59, 999);
 }
 
 // ── 快取版本號：每次改這裡都會自動清掉舊快取 ─────────────────
@@ -5838,7 +5844,11 @@ async function _nextId(col){
 // 訪客快取過期時先只讀這 1 筆：版本沒變就繼續用快取，不必重讀全部商品
 function _bumpProductsVersion(){
   _db.collection('_meta').doc('products').set({ v: Date.now() })
-    .catch(e => console.warn('[productsVersion] 更新失敗：', e.message));
+    .catch(e => {
+      console.warn('[productsVersion] 更新失敗：', e.message);
+      // 版本號沒更新 → 其他人的瀏覽器看不到這次的商品變動；提醒管理員檢查 Firestore 規則
+      try{ if(isAdmin()) showToast('⚠️ 商品已儲存，但其他人可能暫時看不到：請確認 Firestore 規則已發布（_meta）', 6000); }catch(_){}
+    });
 }
 
 // ── Supabase-相容 Query Builder ──────────────────────────────
@@ -6122,14 +6132,11 @@ const _sb = {
   storage:{
     from(bucket){
       return {
-        // 新上傳 → Cloudinary；舊 Supabase 圖片 → 原 URL 不動
+        // 回傳剛上傳到 Cloudinary 的網址（upload() 成功後才會有）
         getPublicUrl(path){
-          if(_uploadedUrls.has(path)){
-            const url=_uploadedUrls.get(path);
-            _uploadedUrls.delete(path);
-            return {data:{publicUrl:url}};
-          }
-          return {data:{publicUrl:`https://zmglfuzeplmfyfcwnqpd.supabase.co/storage/v1/object/public/${bucket}/${path}`}};
+          const url=_uploadedUrls.get(path)||'';
+          _uploadedUrls.delete(path);
+          return {data:{publicUrl:url}};
         },
         async upload(fileName,blob,opts){
           try{
@@ -6159,9 +6166,12 @@ async function syncProductsFromSupabase(){
     try{
       const _ms = await _db.collection('_meta').doc('products').get();
       _metaV = String(_ms.exists ? (_ms.data().v || 0) : 0);
+      // 保險：距離上次完整載入超過 6 小時，不論版本號都重讀一次（萬一版本號漏更新，最多晚 6 小時）
+      const _fullAge = Date.now() - parseInt(localStorage.getItem('tf_p_full_ts')||'0');
       if(products.length
          && localStorage.getItem('tf_p_ver') === _CACHE_VERSION
-         && localStorage.getItem('tf_p_meta_v') === _metaV){
+         && localStorage.getItem('tf_p_meta_v') === _metaV
+         && _fullAge < 6*60*60*1000){
         try{ localStorage.setItem('tf_p_ts', String(Date.now())); }catch(e){}
         if(user) checkIpNotifications();
         renderShop(); updCounts(); _restoreHashPage();
@@ -6244,6 +6254,7 @@ async function syncProductsFromSupabase(){
       localStorage.setItem('tf_p_ts',  String(Date.now()));
       localStorage.setItem('tf_p_ver', _CACHE_VERSION);
       if(_metaV !== null) localStorage.setItem('tf_p_meta_v', _metaV);
+      localStorage.setItem('tf_p_full_ts', String(Date.now()));
     } catch(storErr){ console.warn('localStorage write error:', storErr.name); }
 
     if(user) checkIpNotifications(); // 商品載入後重新檢查 IP 通知
@@ -6315,33 +6326,9 @@ async function saveProductToSupabase(productData, existingId){
 async function deleteProductFromSupabase(id){
   await _sbReady;
   if(!id || String(id).startsWith('p')) return;
-
-  // 先取商品圖片網址，準備刪 Storage 上的圖
-  const p = products.find(x=>String(x.id)===String(id));
-  const allImgUrls = [];
-  if(p?.imageUrl)   allImgUrls.push(p.imageUrl);
-  if(p?.imageUrls)  allImgUrls.push(...p.imageUrls);
-  // 若沒有 imageUrls（lazy-load），再查一次 DB
-  if(!p?.imageUrls?.length){
-    const {data:imgData} = await _sb.from('products').select('image_url,image_urls').eq('id',id).single();
-    if(imgData?.image_url)  allImgUrls.push(imgData.image_url);
-    if(imgData?.image_urls) allImgUrls.push(...(imgData.image_urls||[]));
-  }
-
-  // 刪 DB 記錄
+  // 刪 DB 記錄（Cloudinary 圖片需用 Secret 刪除，網頁不放 Secret；請定期用 images.mjs 清理）
   const {error} = await _sb.from('products').delete().eq('id', id);
   if(error){ console.warn('刪除商品失敗:', error); return; }
-
-  // 刪 Supabase Storage 圖片（只刪我們自己存的）
-  const STORAGE_BASE = 'https://zmglfuzeplmfyfcwnqpd.supabase.co/storage/v1/object/public/product-images/';
-  const filesToDelete = [...new Set(allImgUrls)]
-    .filter(u=>u && u.startsWith(STORAGE_BASE))
-    .map(u=>u.replace(STORAGE_BASE,''));
-  if(filesToDelete.length){
-    const {error:delErr} = await _sb.storage.from('product-images').remove(filesToDelete);
-    if(delErr) console.warn('刪除圖片失敗:', delErr);
-    else console.log(`[deleteProduct] 已刪除 ${filesToDelete.length} 張圖片`);
-  }
 }
 
 function updDetailMeta(){
@@ -7831,28 +7818,13 @@ async function cleanupUnsoldPreorders(){
   showToast(`⏳ 批量刪除 ${targets.length} 件商品中…`);
 
   const targetIds = targets.map(p=>p.id).filter(id=>id && !String(id).startsWith('p'));
-  const STORAGE_BASE = 'https://zmglfuzeplmfyfcwnqpd.supabase.co/storage/v1/object/public/product-images/';
 
   try{
-    // ① 一次查所有目標商品的圖片
-    const {data: imgData} = await _sb.from('products').select('id,image_url,image_urls').in('id', targetIds);
-    const allFiles = [];
-    (imgData||[]).forEach(row=>{
-      if(row.image_url?.startsWith(STORAGE_BASE)) allFiles.push(row.image_url.replace(STORAGE_BASE,''));
-      (row.image_urls||[]).forEach(u=>{ if(u?.startsWith(STORAGE_BASE)) allFiles.push(u.replace(STORAGE_BASE,'')); });
-    });
-    targets.forEach(p=>{
-      if(p.imageUrl?.startsWith(STORAGE_BASE)) allFiles.push(p.imageUrl.replace(STORAGE_BASE,''));
-    });
-
-    // ② 一次刪所有 DB 記錄
-    const {error: delErr} = await _sb.from('products').delete().in('id', targetIds);
-    if(delErr){ showToast('❌ 刪除失敗：'+delErr.message); return; }
-
-    // ③ 一次批量刪 Storage 圖片
-    const uniqueFiles = [...new Set(allFiles)];
-    for(let i=0; i<uniqueFiles.length; i+=1000){
-      await _sb.storage.from('product-images').remove(uniqueFiles.slice(i, i+1000));
+    // 刪除 DB 記錄（Firestore 一次 batch 上限 500 筆，分批刪）
+    // Cloudinary 圖片需用 Secret 刪除，網頁不放 Secret；請定期用 images.mjs 清理
+    for(let i=0; i<targetIds.length; i+=400){
+      const {error: delErr} = await _sb.from('products').delete().in('id', targetIds.slice(i, i+400));
+      if(delErr){ showToast('❌ 刪除失敗：'+delErr.message); return; }
     }
 
     // 更新本機快取
