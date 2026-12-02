@@ -4711,7 +4711,7 @@ function openDetail(id){
     ${p.type==='現貨'&&!_totalRemain&&!_hasVariantStocks?`<div class="dmeta-row"><span style="color:var(--ink3)">庫存：無限制</span></div>`:''}
 
     ${p.type==='現貨'&&p.cnt>0?`<div class="dmeta-row"><span style="color:var(--ink2)">🛒 已售出 ${p.cnt} 件</span></div>`:''}
-    ${_renderProductDesc(p.description)}
+    <div data-role="desc">${_renderProductDesc(p.description)}</div>
     ${p.deadline?`<div class="dmeta-row"><span style="color:var(--red);font-weight:700">結單日期：${p.deadline.replace(' ',' ')}</span><span class="stbadge ${_deadlinePassed?'':'stpre'}" style="${_deadlinePassed?'background:#f5f5f5;color:#888':''}">${_deadlinePassed?'已結單':p.type==='預購'?'預購中':'現貨'}</span></div>`:''}
     ${p.arrival?`<div class="dmeta-row"><span>預計到貨：${p.arrival}</span></div>`:''}
   `;
@@ -4732,15 +4732,9 @@ function openDetail(id){
         if(String(currentProductId) !== String(p.id)) return;
         const dMeta = document.getElementById('dMeta');
         if(!dMeta) return;
-        // 找到說明區塊（data-role="desc"）並插入，避免重複
-        let descEl = dMeta.querySelector('[data-role="desc"]');
-        if(!descEl && p.description){
-          descEl = document.createElement('div');
-          descEl.setAttribute('data-role','desc');
-          descEl.style.cssText = 'margin-top:10px;padding:10px 12px;background:var(--bg);border-radius:8px;font-size:12px;color:var(--ink2);line-height:1.8;white-space:pre-wrap';
-          descEl.textContent = p.description;
-          dMeta.appendChild(descEl);
-        }
+        // 填入說明區塊（位置已在 dMeta 裡預留，排版與一開始就有說明的商品相同）
+        const descEl = dMeta.querySelector('[data-role="desc"]');
+        if(descEl) descEl.innerHTML = _renderProductDesc(p.description);
       })
       .catch(()=>{});
   }
