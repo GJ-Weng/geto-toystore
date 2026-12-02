@@ -808,6 +808,16 @@ textarea.fi{min-height:64px;resize:vertical}
 .oi-arrival{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--red-light);color:var(--red);white-space:nowrap}
 .oi-arrival.shipped{background:#eef7f1;color:#2e7d32}
 .oci-status:empty{display:none}
+/* 商品說明 */
+.pdesc{margin-top:14px;padding:14px 18px;background:var(--bg);border-radius:8px;border-left:3px solid var(--gold)}
+.pdesc-title{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--ink3);margin-bottom:6px}
+.pdesc-h{font-size:13px;font-weight:700;color:var(--red);margin:12px 0 4px}
+.pdesc-h:first-of-type{margin-top:4px}
+.pdesc-p{font-size:13px;line-height:1.75;color:var(--ink2);margin:0 0 6px}
+.pdesc-list{margin:2px 0 6px;padding-left:18px;font-size:13px;line-height:1.75;color:var(--ink2)}
+.pdesc-list li::marker{color:var(--gold)}
+.pdesc-list b{color:var(--ink);font-weight:600}
+.pdesc-note{font-size:12.5px;font-weight:600;color:#b45309;background:#fff8eb;border-radius:6px;padding:6px 10px;margin:2px 0 8px}
 .od-rows{background:var(--bg);border-radius:var(--r);padding:4px 12px}
 .od-row{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--border)}
 .od-row:last-child{border-bottom:none}
@@ -4701,13 +4711,7 @@ function openDetail(id){
     ${p.type==='現貨'&&!_totalRemain&&!_hasVariantStocks?`<div class="dmeta-row"><span style="color:var(--ink3)">庫存：無限制</span></div>`:''}
 
     ${p.type==='現貨'&&p.cnt>0?`<div class="dmeta-row"><span style="color:var(--ink2)">🛒 已售出 ${p.cnt} 件</span></div>`:''}
-    ${(txt=>{
-    if(!txt) return '';
-    const lines = txt.split('\n').map(l=>l.trim()).filter(l=>l);
-    if(!lines.length) return '';
-    const chips = lines.map(l=>`<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:var(--white);border:1px solid var(--border2);border-radius:20px;font-size:12.5px;font-weight:500;color:var(--ink2);white-space:nowrap"><span style="color:var(--gold);font-size:10px">▸</span>${l}</span>`).join('');
-    return `<div style="margin-top:14px;padding:12px 16px;background:var(--bg);border-radius:8px;border-left:3px solid var(--gold);"><div style="font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--ink3);margin-bottom:8px">📋 商品說明</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div></div>`;
-  })(p.description)}
+    ${_renderProductDesc(p.description)}
     ${p.deadline?`<div class="dmeta-row"><span style="color:var(--red);font-weight:700">結單日期：${p.deadline.replace(' ',' ')}</span><span class="stbadge ${_deadlinePassed?'':'stpre'}" style="${_deadlinePassed?'background:#f5f5f5;color:#888':''}">${_deadlinePassed?'已結單':p.type==='預購'?'預購中':'現貨'}</span></div>`:''}
     ${p.arrival?`<div class="dmeta-row"><span>預計到貨：${p.arrival}</span></div>`:''}
   `;
@@ -6338,6 +6342,35 @@ async function deleteProductFromSupabase(id){
   // 刪 DB 記錄（Cloudinary 圖片需用 Secret 刪除，網頁不放 Secret；請定期用 images.mjs 清理）
   const {error} = await _sb.from('products').delete().eq('id', id);
   if(error){ console.warn('刪除商品失敗:', error); return; }
+}
+
+// ─── 商品說明排版 ─────────────────────────────────────────────
+// 依每一行的內容自動判斷：
+//   短標題（≤14 字、無標點，例：商品簡介、規格資料）→ 小標題
+//   ※ 開頭 → 注意事項提示
+//   「項目：內容」且不長 → 條列
+//   其餘 → 一般段落（保留原本的分段）
+function _renderProductDesc(txt){
+  if(!txt) return '';
+  const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = String(txt).split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length) return '';
+  const isHeading = l => l.length<=14 && !/[：:。，,！!？?、；;（(]/.test(l) && !/^[※・\-•▸]/.test(l);
+  const isKV = l => /^[^：:]{1,16}[：:]/.test(l) && l.length<=60 && !/。$/.test(l);
+  let html = '', list = [];
+  const flush = () => { if(list.length){ html += `<ul class="pdesc-list">${list.map(x=>`<li>${x}</li>`).join('')}</ul>`; list = []; } };
+  lines.forEach(raw=>{
+    const l = raw.replace(/^[・•▸\-]\s*/,'');
+    if(/^※/.test(l)){ flush(); html += `<div class="pdesc-note">${esc(l)}</div>`; }
+    else if(isHeading(l)){ flush(); html += `<div class="pdesc-h">${esc(l)}</div>`; }
+    else if(isKV(l) || /^[・•▸\-]/.test(raw)){
+      const m = l.match(/^([^：:]{1,16})[：:]\s*(.*)$/);
+      list.push(m ? `<b>${esc(m[1])}</b>：${esc(m[2])}` : esc(l));
+    }
+    else { flush(); html += `<p class="pdesc-p">${esc(l)}</p>`; }
+  });
+  flush();
+  return `<div class="pdesc"><div class="pdesc-title">📋 商品說明</div>${html}</div>`;
 }
 
 function updDetailMeta(){
