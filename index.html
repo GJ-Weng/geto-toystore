@@ -904,14 +904,15 @@ textarea.fi{min-height:64px;resize:vertical}
 /* ── 新增商品：大螢幕右側前台預覽 ── */
 .fprev{display:none}
 @media(min-width:1400px){
-  .tab1-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start;max-width:1720px}
+  /* 不設最大寬度：表單吃滿剩下空間，預覽欄隨螢幕寬度在 300～440px 之間變化 */
+  .tab1-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,20vw,440px);gap:28px;align-items:start}
   .tab1-grid .fc{margin-bottom:0;max-width:none}
   .fprev{display:block}
 }
 .fprev-sticky{position:sticky;top:74px}
 .fprev-t{font-size:12px;font-weight:700;color:var(--ink3);letter-spacing:.5px;margin-bottom:10px}
 .fprev-noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink3);border:1px dashed var(--border2);border-radius:var(--r2) var(--r2) 0 0}
-.fprev-arr{max-width:240px;margin-top:8px;font-size:12px;color:var(--red);font-weight:600}
+.fprev-arr{max-width:300px;margin-top:8px;font-size:12px;color:var(--red);font-weight:600}
 .fprev-check{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:13px}
 .fprev-check>div{display:flex;align-items:center;gap:8px;padding:5px 0;color:#dc2626}
 .fprev-check>div span{width:16px;text-align:center;font-weight:700}
@@ -8817,7 +8818,7 @@ function _renderFormPreview(){
   const price=+v('fPrice')||0, dep=+v('fDeposit')||0;
   const dl=v('fDeadline'), arr=_smartArrival(v('fArrival'));
   const dlTag = isPre&&dl ? _deadlineTag({type:'預購',deadline:dl}) : '';
-  card.innerHTML = `<div class="pcard" style="cursor:default;max-width:240px">
+  card.innerHTML = `<div class="pcard" style="cursor:default;max-width:300px">
     <div class="piw">${img?`<img src="${esc(img)}" style="opacity:1">`:'<div class="fprev-noimg">尚未加入圖片</div>'}
       <div class="pbadge ${isPre?'pre':'stk'}">${type}</div><div class="pbadge-new">NEW</div></div>
     <div class="pbody"><div class="pcat">${esc(v('fBrand')||'品牌')}</div>
