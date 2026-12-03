@@ -877,6 +877,36 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-total{font-size:14px;font-weight:700;color:var(--red);flex-shrink:0}
 .aoc-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;padding:0 16px 12px}
 .aoc-btn{height:30px;padding:0 12px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:1px solid;transition:all .15s}
+/* 訂單卡片：主要動作（深藍實心）／次要動作（白底）／更多選單 */
+.aoc-btn.aoc-b1{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.aoc-btn.aoc-b1:hover{background:var(--red-h)}
+.aoc-btn.aoc-b2{background:var(--white);border-color:var(--border2);color:var(--ink2)}
+.aoc-btn.aoc-b2:hover{border-color:var(--red);color:var(--red)}
+.aoc-more{position:relative}
+/* 新增商品表單：限制寬度、區段標題、儲存列固定在底部 */
+#tab1 .fc{max-width:1080px}
+.fsec{font-size:12px;font-weight:700;color:var(--red);letter-spacing:.5px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+#tab1 .fc > .fsec:first-of-type{margin-top:4px}
+.fhint{font-size:11.5px;color:var(--ink3);margin-top:5px;min-height:16px}
+.fhint b{color:var(--ink2)}
+.flink{font-size:12px;font-weight:500;color:var(--ink3);cursor:pointer}
+.flink:hover{color:var(--red)}
+#tab1 .fa{position:sticky;bottom:0;z-index:6;background:var(--white);margin:6px -22px -22px;padding:12px 22px 14px;border-radius:0 0 8px 8px;box-shadow:0 -6px 14px rgba(0,0,0,.05)}
+@media(max-width:768px){#tab1 .fa{margin:6px -12px -12px;padding:12px}}
+.kbd{display:inline-block;padding:0 5px;border:1px solid var(--border2);border-bottom-width:2px;border-radius:4px;background:var(--white);font-size:11px;font-family:inherit;color:var(--ink)}
+.img-up-spin{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--gold);border-radius:50%;animation:imgUpSpin .8s linear infinite}
+@keyframes imgUpSpin{to{transform:rotate(360deg)}}
+.aoc:has(.aoc-more[open]){overflow:visible;position:relative;z-index:5}   /* 卡片預設 overflow:hidden，選單打開時才放行 */
+.aoc-more summary{list-style:none;height:30px;padding:0 12px;display:flex;align-items:center;border:1px solid var(--border2);border-radius:var(--r);font-size:12px;color:var(--ink3);cursor:pointer;background:var(--white);user-select:none}
+.aoc-more summary::-webkit-details-marker{display:none}
+.aoc-more[open] summary{border-color:var(--red);color:var(--red)}
+.aoc-more-menu{position:absolute;left:0;top:34px;z-index:20;min-width:150px;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column}
+.aoc-more-menu button{height:32px;text-align:left;padding:0 12px;border:none;background:none;font-size:12.5px;color:var(--ink2);border-radius:6px;cursor:pointer;white-space:nowrap}
+.aoc-more-menu button:hover{background:var(--bg)}
+.aoc-more-menu button.danger{color:#dc2626}
+.aoc-more-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+.aoc-money{display:flex;align-items:baseline;gap:14px;font-size:12px;color:var(--ink3);margin-left:auto;white-space:nowrap}
+.aoc-total{font-size:16px;font-weight:700;color:var(--ink)}
 .aoc-btn-pay{border-color:#c3e8ce;background:#eef7f1;color:#2e7d32}
 .aoc-btn-pay:hover{background:#c3e8ce}
 .aoc-btn-ship{border-color:#b5d0f5;background:#e8f0fc;color:#1a56c4}
@@ -1639,43 +1669,39 @@ textarea.fi{min-height:64px;resize:vertical}
         <div class="ft" id="formTitle">新增商品</div>
 
         <!-- 圖片區 -->
+        <div class="fsec">① 商品圖片</div>
         <div class="fr c1" style="margin-bottom:14px">
           <div class="fg">
-            <label class="fl">商品圖片 <span style="font-size:10px;color:var(--ink3)" id="imgCountLabel">(0/10)</span></label>
+            <label class="fl" style="display:flex;align-items:center;gap:6px">商品圖片 <span style="font-size:10px;color:var(--ink3)" id="imgCountLabel">(0/10)</span>
+              <span class="flink" style="margin-left:auto" onclick="const r=document.getElementById('fImgUrlRow');r.style.display=r.style.display==='none'?'':'none';if(r.style.display==='')document.getElementById('fImgUrl').focus()">🔗 改用圖片網址</span></label>
             <div class="img-upload-wrap">
-              <div class="img-upload-row">
+              <div class="img-upload-row" id="fImgUrlRow" style="display:none">
                 <input class="fi" id="fImgUrl" placeholder="貼上圖片網址，貼上即自動新增" onkeydown="onImgUrlKeydown(event)" onpaste="setTimeout(()=>_autoAddImgUrl(),0)">
-                <button type="button" class="img-upload-btn" onclick="_pasteImageFromClipboard()" title="截圖後點此貼上">📋 貼上截圖</button>
-                <button type="button" class="img-upload-btn" onclick="document.getElementById('fImgFile').click()">📁 從電腦上傳</button>
-                <input type="file" id="fImgFile" accept="image/*" multiple style="display:none" onchange="onImgFileChange(this)">
               </div>
+              <input type="file" id="fImgFile" accept="image/*" multiple style="display:none" onchange="onImgFileChange(this)">
               <div class="img-drop-zone" id="imgDropZone"
                 ondragover="event.preventDefault();this.classList.add('drag-over')"
                 ondragleave="this.classList.remove('drag-over')"
                 ondrop="onImgDrop(event)"
                 onclick="document.getElementById('fImgFile').click()">
                 <div class="dz-icon">🖼️</div>
-                <div class="dz-text">拖拉圖片到這裡，或點此選擇</div>
+                <div class="dz-text"><b style="color:var(--ink)">在網站上「複製圖片」後，回來直接按 <kbd class="kbd">⌘V</kbd>／<kbd class="kbd">Ctrl+V</kbd> 貼上</b><br><span style="font-size:12px">也可以拖拉圖片到這裡，或點此選擇檔案；可一次貼多張，拖曳縮圖調整順序</span></div>
               </div>
               <div id="imgPreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
             </div>
           </div>
         </div>
 
-        <!-- 商品類型 + 狀態 + IP主題 -->
+        <!-- 商品類型 + IP主題 -->
+        <div class="fsec">② 基本資料</div>
         <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px">
           <div class="fg">
             <label class="fl">商品類型</label>
             <div class="ftype-toggle">
               <button class="ftype-btn act" id="fTypeBtn_預購" onclick="setFType('預購')">預購</button>
               <button class="ftype-btn" id="fTypeBtn_現貨" onclick="setFType('現貨')">現貨</button>
-              <button class="ftype-btn" id="fTypeBtn_未分類" onclick="setFType('未分類')">未分類</button>
             </div>
             <input type="hidden" id="fType" value="預購">
-          </div>
-          <div class="fg">
-            <label class="fl">上架狀態</label>
-            <select class="fi" id="fStatus" style="width:100px"><option value="published">上架</option><option value="unlisted">下架</option></select>
           </div>
           <div class="fg" style="flex:1;min-width:140px">
             <label class="fl">IP主題</label>
@@ -1703,10 +1729,15 @@ textarea.fi{min-height:64px;resize:vertical}
           </div>
         </div>
 
-        <!-- 新增規格連結 -->
-        <div style="margin-bottom:12px;display:flex;gap:14px">
-          <span style="font-size:13px;color:#7c3aed;cursor:pointer" onclick="document.getElementById('fVariantsRow').style.display=document.getElementById('fVariantsRow').style.display==='none'?'':'none'">＋ 新增商品規格（如顏色、尺寸）</span>
-          <span style="font-size:13px;color:#8a6d1f;cursor:pointer" onclick="document.getElementById('fVariantsRow').style.display='';document.getElementById('fSpecsRow').style.display=document.getElementById('fSpecsRow').style.display==='none'?'':'none'">🧩 多規格（多維度）產生器</span>
+        <div class="fsec">③ 規格與價格</div>
+        <!-- 規格：無／單一／多維度 -->
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+          <label class="fl" style="margin:0">商品規格</label>
+          <div class="ftype-toggle" id="fSpecMode">
+            <button type="button" class="ftype-btn act" data-mode="none" onclick="_setSpecMode('none')">無規格</button>
+            <button type="button" class="ftype-btn" data-mode="single" onclick="_setSpecMode('single')">單一規格</button>
+            <button type="button" class="ftype-btn" data-mode="multi" onclick="_setSpecMode('multi')">多規格（品項 × 尺寸）</button>
+          </div>
         </div>
         <div id="fVariantsRow" style="display:none;margin-bottom:12px">
           <div class="fg">
@@ -1785,13 +1816,14 @@ textarea.fi{min-height:64px;resize:vertical}
           </div>
         </div>
 
+        <div class="fsec">④ 時間與說明</div>
         <!-- 結單日期 + 預計到貨 -->
         <div class="fr" style="margin-bottom:12px" id="fDeadlineRow">
           <div class="fg">
             <label class="fl">結單日期 <span class="req">*</span></label>
             <div style="display:flex;gap:6px;align-items:center">
               <div class="deadline-wrap" style="flex:1">
-                <input type="text" id="fDeadlineText" placeholder="2026/04/30" oninput="_parseDeadlineText(this.value)">
+                <input type="text" id="fDeadlineText" placeholder="例：270111 或 0111" oninput="_parseDeadlineText(this.value)" onblur="_formatDeadlineText()">
                 <div class="dl-cal" title="選擇日期">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                   <input type="date" id="fDeadline" oninput="_syncDeadlineText(this.value)" title="選擇日期">
@@ -1799,11 +1831,13 @@ textarea.fi{min-height:64px;resize:vertical}
               </div>
               <input type="time" id="fDeadlineTime" title="選填：指定結單時間（留空＝當天23:59）" style="width:96px;padding:7px 8px;font-size:13px;border:1px solid var(--border2);border-radius:var(--r);background:var(--white);color:var(--ink);outline:none;font-family:var(--font)">
             </div>
+            <div class="fhint" id="fDeadlineHint">可打 <b>270111</b>（年月日）或 <b>0111</b>（月日，自動推算下一個 1/11）</div>
             <div id="fRecentDeadlines" style="display:none;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px"></div>
           </div>
           <div class="fg">
             <label class="fl">預計到貨 <span class="req">*</span></label>
-            <input class="fi" id="fArrival" placeholder="例：2026-08">
+            <input class="fi" id="fArrival" placeholder="例：2801（＝2028年1月）" oninput="_previewArrival()" onblur="_formatArrival()">
+            <div class="fhint" id="fArrivalHint">可打 <b>2801</b>（＝2028年1月）或 <b>202801</b></div>
             <div id="fRecentArrival" style="display:none;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px"></div>
           </div>
         </div>
@@ -1833,8 +1867,13 @@ textarea.fi{min-height:64px;resize:vertical}
           </div>
         </div>
 
-        <!-- 18禁 限制級 -->
-        <div style="margin-bottom:14px">
+        <!-- 上架設定：上架狀態 + 18禁 -->
+        <div class="fsec">⑤ 上架設定</div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <label class="fl" style="margin:0">上架狀態</label>
+            <select class="fi" id="fStatus" style="width:110px"><option value="published">上架</option><option value="unlisted">先不上架</option></select>
+          </div>
           <label class="r18-toggle-wrap" for="fIsR18">
             <input type="checkbox" id="fIsR18">
             <span class="r18-toggle-label">🔞 限制級商品（未滿 18 歲禁止瀏覽）</span>
@@ -1927,6 +1966,9 @@ textarea.fi{min-height:64px;resize:vertical}
         <div class="ao-search">
           <input id="aoSearch" placeholder="搜尋姓名、電話、訂單編號…" oninput="aoDoSearch()">
         </div>
+        <select id="aoArrival" onchange="_aoRenderCards()" title="只顯示含有該月到貨商品（尚未出貨）的訂單" style="height:34px;border:1px solid var(--border2);border-radius:var(--r);padding:0 10px;font-size:12px;background:var(--white);color:var(--ink2);cursor:pointer;max-width:200px">
+          <option value="">📦 全部到貨月份</option>
+        </select>
         <select id="aoSort" onchange="_aoRenderCards()" style="height:34px;border:1px solid var(--border2);border-radius:var(--r);padding:0 10px;font-size:12px;background:var(--white);color:var(--ink2);cursor:pointer">
           <option value="time">依時間排序</option>
           <option value="priority">依優先（常客＞量＞時間）</option>
@@ -7245,7 +7287,9 @@ function renderAdminImgPreviews(){
   if(!list) return;
   const _countEl = document.getElementById('imgCountLabel');
   if(_countEl) _countEl.textContent = `(${_adminImgs.length}/10)`;
-  if(!_adminImgs.length){ list.innerHTML=''; return; }
+  const _pending = Array.from({length:_imgUploading}, ()=>
+    '<div style="width:80px;height:80px;border-radius:6px;border:1px dashed var(--border2);background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--ink3)"><span class="img-up-spin"></span>上傳中</div>').join('');
+  if(!_adminImgs.length){ list.innerHTML=_pending; return; }
   list.innerHTML = _adminImgs.map((src,i)=>
     '<div draggable="true" data-imgidx="'+i+'" ondragstart="imgDragStart(event,'+i+')" ondragover="imgDragOver(event,this)" ondragleave="imgDragLeave(event,this)" ondrop="imgDrop(event,'+i+',this)" ondragend="imgDragEnd(event)"'
     +' style="position:relative;flex-shrink:0;cursor:grab;transition:opacity .2s,outline .15s;border-radius:8px">'
@@ -7254,7 +7298,7 @@ function renderAdminImgPreviews(){
     +'<span style="position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.55);color:#fff;font-size:9px;padding:1px 4px;border-radius:3px;cursor:grab;pointer-events:none">⠿</span>'
     +'<button type="button" onclick="removeAdminImg('+i+')" style="position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#e74c3c;color:#fff;border:none;cursor:pointer;font-size:11px;line-height:1;display:flex;align-items:center;justify-content:center;z-index:2">✕</button>'
     +'</div>'
-  ).join('');
+  ).join('') + _pending;
 }
 
 let _imgDragFrom = null;
@@ -7311,6 +7355,10 @@ document.addEventListener('paste', function(e){
   if(!tab1 || tab1.style.display === 'none') return;
   const items = e.clipboardData?.items;
   if(!items) return;
+  // 游標在文字欄位（圖片網址欄除外）且剪貼簿有純文字 → 照常貼文字
+  const _t = e.target;
+  if(_t && (_t.tagName==='TEXTAREA' || (_t.tagName==='INPUT' && _t.id!=='fImgUrl'))
+     && [...items].some(it=>it.type==='text/plain')) return;
   const imageFiles = [];
   for(const item of items){
     if(item.type.startsWith('image/')){
@@ -7379,9 +7427,16 @@ async function _compressImageFile(file){
   }
 }
 
+// 上傳中的圖片數；儲存商品時會等它歸零，避免圖片還沒傳完就存檔（商品少了圖片）
+let _imgUploading = 0;
+let _imgUploadWaiters = [];
+function _imgUploadsDone(){
+  return _imgUploading ? new Promise(r=>_imgUploadWaiters.push(r)) : Promise.resolve();
+}
 async function onImgFileChange(input){
   const files = Array.from(input.files||[]);
   if(!files.length) return;
+  _imgUploading += files.length; renderAdminImgPreviews();
   const btn = document.getElementById('fImgFile')?.previousElementSibling;
   if(btn && btn.classList.contains('img-upload-btn')){ btn.disabled=true; btn.textContent='⏳ 上傳中…'; }
   let uploaded = 0;
@@ -7398,12 +7453,18 @@ async function onImgFileChange(input){
         .upload(fileName, file, { upsert: false, contentType: file.type, cacheControl: '604800' });
       if(error){ showToast('❌ 上傳失敗：'+error.message); continue; }
       const { data: urlData } = _sb.storage.from('product-images').getPublicUrl(fileName);
+      if(!urlData.publicUrl){ showToast('❌ 上傳失敗：沒有取得圖片網址'); continue; }
       _adminImgs.push(urlData.publicUrl);
       uploaded++;
     } catch(e){ showToast('❌ 上傳錯誤：'+e.message); }
+    finally{
+      _imgUploading = Math.max(0, _imgUploading-1);
+      renderAdminImgPreviews();   // 每傳完一張就顯示，不用等整批
+      if(!_imgUploading){ _imgUploadWaiters.splice(0).forEach(r=>r()); }
+    }
   }
   if(btn){ btn.disabled=false; btn.innerHTML='📁 從電腦上傳'; }
-  if(uploaded > 0){ showToast(`✅ 已上傳 ${uploaded} 張圖片`); renderAdminImgPreviews(); }
+  if(uploaded > 0){ showToast(`✅ 已上傳 ${uploaded} 張圖片`); }
   input.value='';
 }
 
@@ -7774,6 +7835,33 @@ function getPriceRange(p){
 }
 
 // ─── 現貨/預購 欄位切換 ─────────────────────────────────────
+// ─── 商品規格模式：無規格／單一規格／多規格 ───────────────
+function _setSpecMode(mode){
+  const vr=document.getElementById('fVariantsRow'), sr=document.getElementById('fSpecsRow');
+  if(mode==='none'){
+    const hasVal = (document.getElementById('fVariants')?.value||'').trim();
+    if(hasVal && !confirm('切換成「無規格」會清掉目前填的規格與各規格價格，確定嗎？')) return;
+    const v=document.getElementById('fVariants'); if(v){ v.value=''; }
+    _currentSpecsConfig=null;
+    try{ _setSpecTags(1,[]); _setSpecTags(2,[]); }catch(e){}
+    ['fSpecDim1Name','fSpecDim2Name'].forEach(id=>{const el=document.getElementById(id); if(el) el.value='';});
+    try{ renderVariantPrices(); }catch(e){}
+  }
+  if(vr) vr.style.display = mode==='none' ? 'none' : '';
+  if(sr) sr.style.display = mode==='multi' ? '' : 'none';
+  _syncSpecModeBtns();
+}
+// 依規格區塊目前的顯示狀態，同步上方三顆按鈕（編輯商品、清除表單時也會自動同步）
+function _syncSpecModeBtns(){
+  const vr=document.getElementById('fVariantsRow'), sr=document.getElementById('fSpecsRow');
+  const mode = sr && sr.style.display!=='none' ? 'multi' : (vr && vr.style.display!=='none' ? 'single' : 'none');
+  document.querySelectorAll('#fSpecMode .ftype-btn').forEach(b=>b.classList.toggle('act', b.dataset.mode===mode));
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  const mo = new MutationObserver(_syncSpecModeBtns);
+  ['fVariantsRow','fSpecsRow'].forEach(id=>{ const el=document.getElementById(id); if(el) mo.observe(el,{attributes:true,attributeFilter:['style']}); });
+});
+
 function setFType(type){
   document.getElementById('fType').value = type;
   ['預購','現貨','未分類'].forEach(t=>{
@@ -8301,13 +8389,13 @@ function editP(id){
   const _deadlineParts = (p.deadline||'').split(' ');
   document.getElementById('fDeadline').value = _deadlineParts[0] || '';
   const _fDTxt = document.getElementById('fDeadlineText');
-  if(_fDTxt) _fDTxt.value = _deadlineParts[0] ? _deadlineParts[0].replace(/-/g,'/') : '';
+  if(_fDTxt) _fDTxt.value = _deadlineParts[0] ? _deadlineParts[0].replace(/-/g,'/') : ''; if(_fDTxt) _parseDeadlineText(_fDTxt.value);
   const _fDTime = document.getElementById('fDeadlineTime');
   if(_fDTime) _fDTime.value = _deadlineParts[1] || '';
   // 規格列展開
   const _fVR = document.getElementById('fVariantsRow');
   if(_fVR && (p.variants||[]).length > 0) _fVR.style.display='';
-  document.getElementById('fArrival').value=p.arrival||'';
+  document.getElementById('fArrival').value=p.arrival||''; _previewArrival();
   document.getElementById('fIP').value=p.ip||'';
   document.getElementById('fForm').value=p.form||'';
   document.getElementById('fVariants').value=(p.variants||[]).join(',');
@@ -8378,6 +8466,20 @@ async function saveProduct(continueAdd=false){
   const brand=document.getElementById('fBrand').value.trim();
   const price=parseInt(document.getElementById('fPrice').value)||0;
   if(!name||!brand||!price){showToast('⚠️ 請填寫名稱、品牌及售價');return;}
+  // 圖片還在上傳 → 等傳完再存，避免商品少了圖片
+  if(_imgUploading){
+    showToast('⏳ 等待圖片上傳完成後自動儲存…');
+    document.querySelectorAll('#tab1 .fsave').forEach(b=>b.disabled=true);
+    await _imgUploadsDone();
+    document.querySelectorAll('#tab1 .fsave').forEach(b=>b.disabled=false);
+  }
+  // 預購商品少了結單日期或到貨月份：先確認（沒結單日期就不會自動結單）
+  if(document.getElementById('fType').value==='預購'){
+    const _miss=[];
+    if(!document.getElementById('fDeadline').value) _miss.push('結單日期（沒填就不會自動結單）');
+    if(!document.getElementById('fArrival').value.trim()) _miss.push('預計到貨');
+    if(_miss.length && !confirm('這個預購商品還沒填：\n・'+_miss.join('\n・')+'\n\n確定要直接儲存嗎？')) return;
+  }
   const varStr=document.getElementById('fVariants').value.trim();
   const variants=varStr?varStr.split(',').map(x=>x.trim()).filter(Boolean):[];
   const imgUrl=_adminImgs[0]||'';  // 第一張為主圖(imageUrl 欄位向下相容)
@@ -8395,7 +8497,7 @@ async function saveProduct(continueAdd=false){
     limit:document.getElementById('fLimit').value.trim(),
     type:_ptype,
     deadline:newDeadline,
-    arrival:document.getElementById('fArrival').value.trim(),
+    arrival:_smartArrival(document.getElementById('fArrival').value),
     ip:document.getElementById('fIP').value,
     form:document.getElementById('fForm').value,
     variants,
@@ -8460,19 +8562,23 @@ async function saveProduct(continueAdd=false){
   }
   localStorage.setItem(_lockKey, _lockVal);
 
-  const btn = document.querySelector('.fsave');
-  if(btn){btn.disabled=true;btn.textContent='儲存中...';}
+  const _saveBtns = [...document.querySelectorAll('#tab1 .fsave')];
+  const _saveLabels = _saveBtns.map(b=>b.textContent);
+  _saveBtns.forEach(b=>{ b.disabled=true; });
+  const btn = continueAdd ? _saveBtns[1] : _saveBtns[0];
+  if(btn) btn.textContent='儲存中...';
+  const _unlockSave = ()=>_saveBtns.forEach((b,i)=>{ b.disabled=false; b.textContent=_saveLabels[i]; });
   let err;
   try {
     err = await saveProductToSupabase({...data, cnt: editingId ? (products.find(x=>String(x.id)===String(editingId))?.cnt||0) : 0}, editingId);
   } catch(e) {
     localStorage.removeItem(_lockKey);
-    if(btn){btn.disabled=false;btn.textContent='儲存商品';}
+    _unlockSave();
     showToast('❌ 儲存失敗：'+e.message);
     return;
   }
   localStorage.removeItem(_lockKey); // 解鎖
-  if(btn){btn.disabled=false;btn.textContent='儲存商品';}
+  _unlockSave();
   if(err && !err.newId){
     showToast('❌ 儲存失敗：'+(err.message||'請確認網路連線後再試一次'));
     return;
@@ -8625,6 +8731,7 @@ function _updateFilledState(){
 function _syncDeadlineText(val){
   const el = document.getElementById('fDeadlineText');
   if(el) el.value = val ? val.replace(/-/g,'/') : '';
+  if(el) _parseDeadlineText(el.value);   // 同步更新下方的日期提示
   _updateFilledState();
 }
 // 渲染最近使用的結單時間標籤
@@ -8698,17 +8805,76 @@ function _applyRecentDeadline(val){
   _updateFilledState();
 }
 // 結單日期：文字欄位 → date picker（支援 2026/04/13 或 2026-04-13）
+// ─── 結單日期快速輸入 ────────────────────────────────────────
+// 270111 → 2027-01-11；20270111 → 2027-01-11；0111 或 1/11 → 下一個 1/11（今天以前就算明年）
+// 2027/1/11、2027-01-11、2027.1.11 也可以
+function _smartDeadline(val){
+  const v = String(val||'').trim();
+  let y, m, d, m2;
+  if((m2 = v.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/))){ y=+m2[1]; m=+m2[2]; d=+m2[3]; }
+  else if((m2 = v.match(/^(\d{4})(\d{2})(\d{2})$/))){ y=+m2[1]; m=+m2[2]; d=+m2[3]; }
+  else if((m2 = v.match(/^(\d{2})(\d{2})(\d{2})$/))){ y=2000+(+m2[1]); m=+m2[2]; d=+m2[3]; }
+  else if((m2 = v.match(/^(\d{2})(\d{2})$/)) || (m2 = v.match(/^(\d{1,2})[\/.\-](\d{1,2})$/))){
+    m=+m2[1]; d=+m2[2];
+    const t=new Date(); t.setHours(0,0,0,0);
+    y=t.getFullYear();
+    if(new Date(y, m-1, d) < t) y++;   // 今天以前 → 明年
+  }
+  else return '';
+  const dt = new Date(y, m-1, d);
+  if(dt.getFullYear()!==y || dt.getMonth()!==m-1 || dt.getDate()!==d) return '';   // 2/30 這種不存在的日期
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
 function _parseDeadlineText(val){
   const dp = document.getElementById('fDeadline');
   if(!dp) return;
-  const cleaned = val.trim().replace(/\//g,'-');
-  // 符合 YYYY-MM-DD 格式才填入
-  if(/^\d{4}-\d{2}-\d{2}$/.test(cleaned)){
-    dp.value = cleaned;
-  } else {
-    dp.value = '';
+  const iso = _smartDeadline(val);
+  dp.value = iso;
+  const hint = document.getElementById('fDeadlineHint');
+  if(hint){
+    if(iso){
+      const wk = '日一二三四五六'[new Date(iso+'T00:00:00').getDay()];
+      hint.innerHTML = `→ <b style="color:var(--red)">${iso.replace(/-/g,'/')}（${wk}）</b> 結單`;
+    } else if(String(val).trim()){
+      hint.innerHTML = '<span style="color:#dc2626">看不懂這個日期</span>，可打 270111 或 0111';
+    } else {
+      hint.innerHTML = '可打 <b>270111</b>（年月日）或 <b>0111</b>（月日，自動推算下一個 1/11）';
+    }
   }
   _updateFilledState();
+}
+// 離開欄位時，把 270111 改寫成 2027/01/11，看得到實際存的日期
+function _formatDeadlineText(){
+  const el=document.getElementById('fDeadlineText'); if(!el) return;
+  const iso=_smartDeadline(el.value);
+  if(iso) el.value=iso.replace(/-/g,'/');
+}
+
+// ─── 預計到貨快速輸入 ────────────────────────────────────────
+// 2801 → 2028-01；202801 → 2028-01；2028/1、2028.1、2028年1月、28/1 → 2028-01
+// 看不懂的（例如「年底」）原樣保留
+function _smartArrival(val){
+  const v = String(val||'').trim();
+  let m2, y, m;
+  if((m2 = v.match(/^(\d{4})\s*[-\/.年]\s*(\d{1,2})\s*月?$/))){ y=+m2[1]; m=+m2[2]; }
+  else if((m2 = v.match(/^(\d{4})(\d{2})$/))){ y=+m2[1]; m=+m2[2]; }
+  else if((m2 = v.match(/^(\d{2})(\d{2})$/))){ y=2000+(+m2[1]); m=+m2[2]; }
+  else if((m2 = v.match(/^(\d{2})[\/.\-](\d{1,2})$/))){ y=2000+(+m2[1]); m=+m2[2]; }
+  else return v;
+  if(m<1 || m>12) return v;
+  return `${y}-${String(m).padStart(2,'0')}`;
+}
+function _previewArrival(){
+  const el=document.getElementById('fArrival'), hint=document.getElementById('fArrivalHint');
+  if(!el || !hint) return;
+  const raw=el.value.trim(), out=_smartArrival(raw);
+  if(!raw) hint.innerHTML='可打 <b>2801</b>（＝2028年1月）或 <b>202801</b>';
+  else if(/^\d{4}-\d{2}$/.test(out)) hint.innerHTML=`→ <b style="color:var(--red)">${out.slice(0,4)}年${+out.slice(5)}月</b> 到貨`;
+  else hint.innerHTML='會原樣顯示：「'+raw.replace(/</g,'&lt;')+'」';
+}
+function _formatArrival(){
+  const el=document.getElementById('fArrival'); if(!el) return;
+  el.value=_smartArrival(el.value); _previewArrival(); _updateFilledState();
 }
 
 // ─── 圖片網址貼上自動新增 ─────────────────────────────────────
@@ -8882,13 +9048,13 @@ function copyP(id){
   document.getElementById('fForm').value    = p.form    || '';
   setFType(p.type||'預購');
   document.getElementById('fLimit').value   = p.limit   || '';
-  document.getElementById('fArrival').value = p.arrival || '';
+  document.getElementById('fArrival').value = p.arrival || ''; _previewArrival();
   document.getElementById('fDeposit').value = p.deposit != null ? p.deposit : 0;
   document.getElementById('fStatus').value  = p.status  || 'published';
   if(p.deadline){
     const _dParts = p.deadline.split(' ');
     document.getElementById('fDeadline').value     = _dParts[0] || '';
-    document.getElementById('fDeadlineText').value = _dParts[0] ? _dParts[0].replace(/-/g,'/') : '';
+    document.getElementById('fDeadlineText').value = _dParts[0] ? _dParts[0].replace(/-/g,'/') : ''; _parseDeadlineText(document.getElementById('fDeadlineText').value);
     const _fDTimeEl = document.getElementById('fDeadlineTime');
     if(_fDTimeEl) _fDTimeEl.value = _dParts[1] || '';
   }
@@ -8920,7 +9086,7 @@ function resetForm(){
   const _fIsR18 = document.getElementById('fIsR18');
   if(_fIsR18) _fIsR18.checked = false;
   // 清除所有文字欄位
-  ['fName','fBrand','fLimit','fDeadline','fDeadlineText','fDeadlineTime','fArrival','fVariants','fImgUrl','fDeposit','fDesc','fSpecDim1Name','fSpecDim1Opts','fSpecDim2Name','fSpecDim2Opts','fSpecDim1OptsInput','fSpecDim2OptsInput'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); const _fLimitEl=document.getElementById('fLimit'); if(_fLimitEl) _fLimitEl.value='2件';
+  ['fName','fBrand','fLimit','fDeadline','fDeadlineText','fDeadlineTime','fArrival','fVariants','fImgUrl','fDeposit','fDesc','fSpecDim1Name','fSpecDim1Opts','fSpecDim2Name','fSpecDim2Opts','fSpecDim1OptsInput','fSpecDim2OptsInput'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); const _fLimitEl=document.getElementById('fLimit'); if(_fLimitEl) _fLimitEl.value='2件'; _parseDeadlineText(''); _previewArrival();
   _currentSpecsConfig=null;
   _specDim1Tags=[]; _specDim2Tags=[];
   _renderSpecTags(1); _renderSpecTags(2);
@@ -8952,7 +9118,8 @@ function resetForm(){
 // ─── ORDER LIST (ADMIN) ──────────────────────────────────
 // ─── ADMIN ORDER LIST ────────────────────────────────────
 let _allAdminOrders = [];
-let _aoTab = 'all';
+let _aoTab = 'active';   // 預設只看還沒處理完的訂單（待處理＋已成立＋部分出貨＋待自取）
+const _AO_ACTIVE = ['new','paid','partial','pickup_ready'];
 let _aoQuery = '';
 
 const AO_STATUS = {
@@ -9150,9 +9317,10 @@ function _aoRenderStats(){
 }
 
 function _aoRenderTabs(){
-  const counts={all:0,new:0,paid:0,partial:0,pickup_ready:0,shipped:0,cancelled:0};
-  _allAdminOrders.forEach(o=>{counts.all++;if(counts[o.status]!==undefined)counts[o.status]++;});
+  const counts={active:0,all:0,new:0,paid:0,partial:0,pickup_ready:0,shipped:0,cancelled:0};
+  _allAdminOrders.forEach(o=>{counts.all++;if(counts[o.status]!==undefined)counts[o.status]++;if(_AO_ACTIVE.includes(o.status))counts.active++;});
   const tabs=[
+    {key:'active',label:'進行中'},
     {key:'all',label:'全部'},
     {key:'new',label:'待處理'},
     {key:'paid',label:'已成立'},
@@ -9369,9 +9537,29 @@ function _getPriorityScore(o){
 }
 function aoDoSearch(){_aoQuery=document.getElementById('aoSearch').value.trim().toLowerCase();_aoRenderCards();}
 
+// 訂單裡「還沒出貨」品項的到貨月份（YYYY-MM）；到貨時間優先抓商品目前設定，與訂單卡片上的標籤一致
+function _aoOrderArrivalMonths(o){
+  let items=[];
+  try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  if(!Array.isArray(items)) return [];
+  const set = new Set();
+  items.forEach(it=>{
+    if(it.shipped===true) return;
+    const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
+    const raw = String(prod?.arrival || it.arrival || '').trim();
+    const m = raw.match(/^(\d{4})[-\/.年](\d{1,2})/);
+    if(m) set.add(`${m[1]}-${String(m[2]).padStart(2,'0')}`);
+  });
+  return [...set];
+}
+
 function _aoRenderCards(){
   const ol=document.getElementById('orderList');
-  let list = _aoTab==='all' ? [..._allAdminOrders] : _allAdminOrders.filter(o=>o.status===_aoTab);
+  let list = _aoTab==='all' ? [..._allAdminOrders]
+           : _aoTab==='active' ? _allAdminOrders.filter(o=>_AO_ACTIVE.includes(o.status))
+           : _allAdminOrders.filter(o=>o.status===_aoTab);
+  // 在「進行中」分頁搜尋時，改搜全部訂單（找已完成／已取消的客人也找得到）
+  if(_aoQuery && _aoTab==='active') list=[..._allAdminOrders];
   if(_aoQuery){
     list=list.filter(o=>
       (o.customer_name||'').toLowerCase().includes(_aoQuery)||
@@ -9380,6 +9568,23 @@ function _aoRenderCards(){
       (o.order_code||'').toLowerCase().includes(_aoQuery)||
       (o.product_name||'').toLowerCase().includes(_aoQuery)
     );
+  }
+  // 到貨月份篩選：選項依目前分頁＋搜尋結果自動產生，只算還沒出貨的品項
+  {
+    const sel = document.getElementById('aoArrival');
+    const cur = sel?.value || '';
+    const months = {};
+    list.forEach(o=>_aoOrderArrivalMonths(o).forEach(m=>{ months[m]=(months[m]||0)+1; }));
+    if(sel){
+      const keys = Object.keys(months).sort();
+      sel.innerHTML = `<option value="">📦 全部到貨月份</option>` + keys.map(k=>{
+        const [y,m] = k.split('-');
+        return `<option value="${k}"${k===cur?' selected':''}>${y}年${parseInt(m,10)}月 到貨（${months[k]} 筆）</option>`;
+      }).join('') + (cur && !months[cur] ? `<option value="${cur}" selected>${cur.replace('-','年')}月 到貨（0 筆）</option>` : '');
+      sel.style.borderColor = cur ? 'var(--red)' : '';
+      sel.style.color = cur ? 'var(--red)' : '';
+    }
+    if(cur) list = list.filter(o=>_aoOrderArrivalMonths(o).includes(cur));
   }
   // 排序
   const sortMode = document.getElementById('aoSort')?.value||'time';
@@ -9461,48 +9666,54 @@ function _aoRenderCards(){
           <span>👤 ${o.customer_name||'—'}</span>
           <span>📱 ${o.phone||'—'}</span>
           <span>📧 ${o.user_email||''}</span>
-          ${o.store?`<span>🚚 ${o.store}</span>`:''}
           ${o.payment_code?`<span style="background:#fff4e5;color:#e67300;padding:1px 6px;border-radius:8px;font-weight:700">💳 末碼：${o.payment_code}</span>`:''}
         </div>
-        <div style="font-size:12px;color:var(--ink3)">訂金 NT$${(o.price||0).toLocaleString()}</div>
-      </div>
-      <div style="padding:8px 16px;border-top:1px solid var(--border);background:var(--bg)">
         ${(()=>{
           let _it=[];
           try{_it=JSON.parse(o.note||'[]');}catch(e){}
           if(!Array.isArray(_it)||!_it.length) _it=[{price:o.price,deposit:0}];
           const _tot = _it.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
           // o.price = 實際收取的訂金（比 items.deposit 更準確，尤其首購50%時）
-          // 用 ?? 而非 ||，讓 price=0（免訂金）時不 fallback 到 items.deposit
           const _dep = (o.price != null) ? (o.price||0) : _it.reduce((s,i)=>s+(i.deposit||0),0);
           const _tail= _tot-_dep;
-          return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <div style="display:flex;gap:16px;font-size:12px">
-              <span style="color:var(--ink3)">訂金 <b style="color:#e67300">NT$${_dep.toLocaleString()}</b></span>
-              ${_tail>0?`<span style="color:var(--ink3)">尾款 <b>NT$${_tail.toLocaleString()}</b></span>`:''}
-            </div>
-            <div style="font-size:16px;font-weight:700;color:var(--ink)">訂單金額 NT$${_tot.toLocaleString()}</div>
+          return `<div class="aoc-money">
+            ${_dep>0?`<span>訂金 <b style="color:#e67300">NT$${_dep.toLocaleString()}</b></span>`:''}
+            ${_dep>0&&_tail>0?`<span>尾款 <b>NT$${_tail.toLocaleString()}</b></span>`:''}
+            <span class="aoc-total">NT$${_tot.toLocaleString()}</span>
           </div>`;
         })()}
       </div>
       <div class="aoc-actions">
-        ${isDone ? `
-          ${o.status==='cancelled' ? `<button class="aoc-btn" style="border-color:#1a7f4b;background:#f0fdf4;color:#1a7f4b;font-weight:700" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>` : ''}
-        ` : `
-          ${canPay         ?`<button class="aoc-btn aoc-btn-pay" onclick="aoUpdateStatus(${o.id},'paid')">✓ 確認付款</button>`:''}
-          ${_isStockOrder  ?`<button class="aoc-btn aoc-btn-pay" onclick="aoMarkStockPaid(${o.id},${_isPreorder})">✓ 確認訂單成立</button>`:''}
-          ${canPickupReady ?`<button class="aoc-btn" style="border-color:#e67300;background:#fff4e5;color:#e67300;font-weight:700" onclick="aoUpdateStatus(${o.id},'pickup_ready')">🏪 通知自取</button>`:''}
-          ${canPickupReady ?`<button class="aoc-btn" style="border-color:#2e7d32;background:#f0fdf4;color:#2e7d32" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成</button>`:''}
-          ${canPickupDone  ?`<button class="aoc-btn aoc-btn-ship" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 已完成自取</button>`:''}
-          ${canPart        ?`<button class="aoc-btn aoc-btn-part" onclick="aoUpdateStatus(${o.id},'partial')">部分出貨</button>`:''}
-          ${canShip        ?`<button class="aoc-btn aoc-btn-ship" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 全部出貨</button>`:''}
-          ${canCancel      ?`<button class="aoc-btn aoc-btn-cancel" onclick="aoUpdateStatus(${o.id},'cancelled')">取消訂單</button>`:''}
-          ${o.status==='new'?`<button class="aoc-btn" style="border-color:#d97706;background:#fffbeb;color:#d97706" onclick="openAdjustAmount(${o.id})">✏️ 調整金額</button>`:''}
-          ${!_oIsPickup    ?`<button class="aoc-btn" style="border-color:#f0b429;background:#fffbea;color:#946800" onclick="gen711Script(${o.id})">📦 賣貨便賣場</button>`:''}
-          ${!_oIsPickup    ?`<button class="aoc-btn" style="border-color:#b5d0f5;background:#e8f0fc;color:#1a56c4" onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>`:''}
-          ${!_oIsPickup    ?`<button class="aoc-btn" style="border-color:#7c3aed;background:#f5f3ff;color:#7c3aed" onclick="openPostModal(${o.id})">📮 郵寄出貨</button>`:''}
-        `}
-        ${o.tracking_code?`<div style="font-size:12px;color:#2e7d32;padding:2px 0">📬 追蹤碼：<b style="font-family:monospace">${o.tracking_code}</b></div>`:``}
+        ${(()=>{
+          if(isDone){
+            return o.status==='cancelled' ? `<button class="aoc-btn aoc-b2" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>` : '';
+          }
+          const _isPost = (o.store||'').includes('郵');
+          // 主要動作：依訂單狀態只突顯「下一步」
+          const primary = canPay ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'paid')">✓ 確認付款</button>`
+            : _isStockOrder ? `<button class="aoc-btn aoc-b1" onclick="aoMarkStockPaid(${o.id},${_isPreorder})">✓ 確認訂單成立</button>`
+            : canPickupReady ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'pickup_ready')">🏪 通知自取</button>`
+            : canPickupDone ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 已完成自取</button>`
+            : canShip ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 全部出貨</button>`
+            : '';
+          // 次要動作：常用、跟這筆訂單取貨方式有關的
+          const second = [
+            canPart ? `<button class="aoc-btn aoc-b2" onclick="aoUpdateStatus(${o.id},'partial')">部分出貨</button>` : '',
+            !_oIsPickup && !_isPost ? `<button class="aoc-btn aoc-b2" onclick="gen711Script(${o.id})">📦 賣貨便賣場</button>` : '',
+            !_oIsPickup && !_isPost ? `<button class="aoc-btn aoc-b2" onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
+            !_oIsPickup && _isPost ? `<button class="aoc-btn aoc-b2" onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
+          ].join('');
+          // 不常用／不可逆的動作收進「⋯ 更多」
+          const more = [
+            o.status==='new' ? `<button onclick="openAdjustAmount(${o.id})">✏️ 調整金額</button>` : '',
+            canPickupReady ? `<button onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成</button>` : '',
+            !_oIsPickup && _isPost ? `<button onclick="gen711Script(${o.id})">📦 賣貨便賣場</button><button onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
+            !_oIsPickup && !_isPost ? `<button onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
+            canCancel ? `<hr><button class="danger" onclick="aoUpdateStatus(${o.id},'cancelled')">取消訂單</button>` : '',
+          ].join('');
+          return primary + second + (more ? `<details class="aoc-more"><summary>⋯ 更多</summary><div class="aoc-more-menu" onclick="this.closest('details').open=false">${more}</div></details>` : '');
+        })()}
+        ${o.tracking_code?`<div style="font-size:12px;color:#2e7d32;padding:2px 0;align-self:center">📬 追蹤碼：<b style="font-family:monospace">${o.tracking_code}</b></div>`:``}
       </div>
       <!-- 管理員備註 -->
       <div style="padding:8px 16px 12px;border-top:1px solid var(--border)">
