@@ -886,8 +886,44 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-btn.aoc-b2{background:var(--white);border-color:var(--border2);color:var(--ink2)}
 .aoc-btn.aoc-b2:hover{border-color:var(--red);color:var(--red)}
 .aoc-more{position:relative}
+/* ── 後台：桌機左側選單 ── */
+.aside{display:none}
+@media(min-width:1025px){
+  .anav-tabs-desk{display:none!important}
+  .ap-body{display:flex;align-items:flex-start}
+  .aside{display:flex;flex-direction:column;gap:2px;width:188px;flex-shrink:0;position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;background:var(--white);border-right:1px solid var(--border);padding:12px 10px}
+  .apb{flex:1;min-width:0;padding:20px 28px 40px}
+}
+.aside-g{font-size:11px;font-weight:700;color:var(--ink3);letter-spacing:.8px;padding:14px 10px 6px}
+.aside-g:first-child{padding-top:4px}
+.aside-i{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border:none;background:none;border-radius:8px;font-size:13.5px;color:var(--ink2);cursor:pointer;text-align:left;width:100%}
+.aside-i:hover{background:var(--bg);color:var(--ink)}
+.aside-i.act{background:var(--red-light);color:var(--red);font-weight:700}
+.aside-ic{width:20px;text-align:center;font-size:14px}
+.aside-n{margin-left:auto;background:#e67300;color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:0 7px;line-height:18px}
+/* ── 新增商品：大螢幕右側前台預覽 ── */
+.fprev{display:none}
+@media(min-width:1400px){
+  .tab1-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start;max-width:1720px}
+  .tab1-grid .fc{margin-bottom:0;max-width:none}
+  .fprev{display:block}
+}
+.fprev-sticky{position:sticky;top:74px}
+.fprev-t{font-size:12px;font-weight:700;color:var(--ink3);letter-spacing:.5px;margin-bottom:10px}
+.fprev-noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink3);border:1px dashed var(--border2);border-radius:var(--r2) var(--r2) 0 0}
+.fprev-arr{max-width:240px;margin-top:8px;font-size:12px;color:var(--red);font-weight:600}
+.fprev-check{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:13px}
+.fprev-check>div{display:flex;align-items:center;gap:8px;padding:5px 0;color:#dc2626}
+.fprev-check>div span{width:16px;text-align:center;font-weight:700}
+.fprev-check>div.ok{color:var(--ink2)}
+.fprev-check>div.ok span{color:#2e7d32}
+.fprev-check>div.opt{color:var(--ink3)}
+.fprev-check em{margin-left:auto;font-style:normal;font-size:11.5px;color:var(--ink3)}
+.fprev-check .fprev-sum{border-top:1px solid var(--border);margin-top:6px;padding-top:9px;font-size:12px;font-weight:700;color:#e67300}
+.fprev-check .fprev-sum.done{color:#2e7d32}
 /* 新增商品表單：限制寬度、區段標題、儲存列固定在底部 */
 #tab1 .fc{max-width:1080px}
+#tab1.tab1-grid .fc{max-width:none}
 .fsec{font-size:12px;font-weight:700;color:var(--red);letter-spacing:.5px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
 #tab1 .fc > .fsec:first-of-type{margin-top:4px}
 .fhint{font-size:11.5px;color:var(--ink3);margin-top:5px;min-height:16px}
@@ -895,7 +931,7 @@ textarea.fi{min-height:64px;resize:vertical}
 .flink{font-size:12px;font-weight:500;color:var(--ink3);cursor:pointer}
 .flink:hover{color:var(--red)}
 #tab1 .fa{position:sticky;bottom:0;z-index:6;background:var(--white);margin:6px -22px -22px;padding:12px 22px 14px;border-radius:0 0 8px 8px;box-shadow:0 -6px 14px rgba(0,0,0,.05)}
-@media(max-width:768px){#tab1 .fa{margin:6px -12px -12px;padding:12px}}
+@media(max-width:768px){#tab1 .fa{margin:6px -12px -12px;padding:12px;max-width:none}}
 .dz-mobile{display:none}
 @media(hover:none) and (pointer:coarse){.dz-mobile{display:block}.dz-desktop{display:none}}   /* 手機沒有 ⌘V，改提示點選 */
 .kbd{display:inline-block;padding:0 5px;border:1px solid var(--border2);border-bottom-width:2px;border-radius:4px;background:var(--white);font-size:11px;font-family:inherit;color:var(--ink)}
@@ -1654,7 +1690,7 @@ textarea.fi{min-height:64px;resize:vertical}
       <button class="atab" id="t6" onclick="swTab(6)">🏪 頑瘋樂</button>
       <button class="atab" id="t7" onclick="swTab(7)">🚚 批次出貨</button>
     </div>
-    <button onclick="closeAdmin()" style="width:30px;height:30px;border:none;background:none;font-size:20px;cursor:pointer;color:var(--ink3);flex-shrink:0">✕</button>
+    <button onclick="closeAdmin()" style="margin-left:auto;width:30px;height:30px;border:none;background:none;font-size:20px;cursor:pointer;color:var(--ink3);flex-shrink:0">✕</button>
   </div>
   <!-- 手機版 tabs 另起一行（桌機版隱藏） -->
   <div class="anav-tabs" style="display:none;overflow-x:auto;gap:4px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--white);-webkit-overflow-scrolling:touch;scrollbar-width:none">
@@ -1666,10 +1702,24 @@ textarea.fi{min-height:64px;resize:vertical}
     <button class="atab" id="t6m" onclick="swTab(6)">🏪 頑瘋樂</button>
     <button class="atab" id="t7m" onclick="swTab(7)">🚚 批次出貨</button>
   </div>
+  <div class="ap-body">
+  <!-- 桌機版：左側選單（1025px 以上顯示，取代上方分頁） -->
+  <nav class="aside" id="adminAside">
+    <div class="aside-g">商品</div>
+    <button class="aside-i act" data-tab="1" onclick="swTab(1)"><span class="aside-ic">＋</span>新增商品</button>
+    <button class="aside-i" data-tab="2" onclick="swTab(2)"><span class="aside-ic">📋</span>商品列表</button>
+    <button class="aside-i" data-tab="5" onclick="swTab(5)"><span class="aside-ic">📦</span>到貨追蹤</button>
+    <div class="aside-g">訂單</div>
+    <button class="aside-i" data-tab="3" onclick="swTab(3)"><span class="aside-ic">🧾</span>訂單管理<span class="aside-n" id="asideOrderN" style="display:none"></span></button>
+    <button class="aside-i" data-tab="7" onclick="swTab(7)"><span class="aside-ic">🚚</span>批次出貨</button>
+    <button class="aside-i" data-tab="6" onclick="swTab(6)"><span class="aside-ic">🏪</span>頑瘋樂</button>
+    <div class="aside-g">設定</div>
+    <button class="aside-i" data-tab="4" onclick="swTab(4)"><span class="aside-ic">💳</span>匯款設定</button>
+  </nav>
   <div class="apb">
 
     <!-- TAB 1: 新增商品 -->
-    <div id="tab1" oninput="_updateFilledState()" onchange="_updateFilledState()">
+    <div id="tab1" class="tab1-grid" oninput="_updateFilledState()" onchange="_updateFilledState()">
       <div class="fc">
         <div class="ft" id="formTitle">新增商品</div>
 
@@ -1894,6 +1944,15 @@ textarea.fi{min-height:64px;resize:vertical}
           <span class="ebadge" id="editBadge" style="display:none">編輯模式</span>
         </div>
       </div>
+      <!-- 右側：前台預覽＋填寫檢查（1400px 以上的大螢幕才顯示） -->
+      <aside class="fprev">
+        <div class="fprev-sticky">
+          <div class="fprev-t">👀 前台預覽</div>
+          <div id="fPreviewCard"></div>
+          <div class="fprev-t" style="margin-top:18px">✅ 填寫檢查</div>
+          <div id="fPreviewCheck" class="fprev-check"></div>
+        </div>
+      </aside>
     </div>
 
     <!-- TAB 2: 商品列表 -->
@@ -2027,6 +2086,7 @@ textarea.fi{min-height:64px;resize:vertical}
     </div>
 
   </div>
+  </div><!-- /.ap-body -->
 </div>
 
 <!-- 日期操作 Modal -->
@@ -7023,6 +7083,8 @@ function _processNewOrders(data){
 
     // 每次都同步更新角標數字
     const badge = document.getElementById('adminOrderBadge');
+    const _asideN = document.getElementById('asideOrderN');
+    if(_asideN){ _asideN.style.display = data.length ? '' : 'none'; _asideN.textContent = data.length; }
     if(badge){
       if(data.length > 0){
         badge.style.display = '';
@@ -7186,6 +7248,7 @@ function closeAdmin(){
   const _csf=document.getElementById('csFloatBtn'); if(_csf)_csf.style.display='';
 }
 function swTab(n){
+  document.querySelectorAll('.aside-i').forEach(b=>b.classList.toggle('act', +b.dataset.tab===n));
   [1,2,3,4,5,6,7].forEach(i=>{
     // 桌機版 tabs（id: t1~t7）
     const t=document.getElementById('t'+i); if(t) t.classList.toggle('act',i===n);
@@ -7327,6 +7390,7 @@ function renderAdminImgPreviews(){
     +'<button type="button" onclick="removeAdminImg('+i+')" style="position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#e74c3c;color:#fff;border:none;cursor:pointer;font-size:11px;line-height:1;display:flex;align-items:center;justify-content:center;z-index:2">✕</button>'
     +'</div>'
   ).join('') + _pending;
+  try{ _renderFormPreview(); }catch(e){}
 }
 
 let _imgDragFrom = null;
@@ -8741,7 +8805,44 @@ async function saveProduct(continueAdd=false){
 const _FORM_FIELDS = ['fName','fBrand','fPrice','fDeposit','fLimit','fIP','fForm',
   'fDeadlineText','fArrival','fVariants','fDesc','fStock'];
 
+// ─── 新增商品：右側前台預覽＋填寫檢查 ───────────────────────
+function _renderFormPreview(){
+  const card=document.getElementById('fPreviewCard'), chk=document.getElementById('fPreviewCheck');
+  if(!card || !chk) return;
+  if(getComputedStyle(card.closest('.fprev')).display==='none') return;   // 小螢幕不顯示就不算
+  const v=id=>(document.getElementById(id)?.value||'').trim();
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const type=v('fType')||'預購', isPre=type==='預購';
+  const img=_adminImgs[0]||'';
+  const price=+v('fPrice')||0, dep=+v('fDeposit')||0;
+  const dl=v('fDeadline'), arr=_smartArrival(v('fArrival'));
+  const dlTag = isPre&&dl ? _deadlineTag({type:'預購',deadline:dl}) : '';
+  card.innerHTML = `<div class="pcard" style="cursor:default;max-width:240px">
+    <div class="piw">${img?`<img src="${esc(img)}" style="opacity:1">`:'<div class="fprev-noimg">尚未加入圖片</div>'}
+      <div class="pbadge ${isPre?'pre':'stk'}">${type}</div><div class="pbadge-new">NEW</div></div>
+    <div class="pbody"><div class="pcat">${esc(v('fBrand')||'品牌')}</div>
+      <div class="pname">${esc(v('fName')||'商品名稱')}</div>
+      <div class="pprice"><b>NT$ ${price.toLocaleString()}</b></div>
+      ${dep>0&&isPre?`<div class="pdep">訂金 NT$ ${dep.toLocaleString()}</div>`:''}
+      ${dlTag?`<div class="pinfo">${dlTag}</div>`:''}
+      <div style="margin-top:auto;padding-top:8px"><div class="pbuy" style="display:flex;align-items:center;justify-content:center">${isPre?'立即預購':'立即購買'}</div></div>
+    </div></div>
+    ${arr?`<div class="fprev-arr">📦 預計 ${/^\d{4}-\d{2}$/.test(arr)?arr.slice(0,4)+'年'+(+arr.slice(5))+'月':esc(arr)} 到貨</div>`:''}`;
+  const items=[
+    ['商品圖片', _adminImgs.length>0, _adminImgs.length?`${_adminImgs.length} 張`:''],
+    ['商品名稱', !!v('fName')],
+    ['品牌／分類', !!v('fBrand')],
+    ['售價', price>0],
+    ...(isPre?[['結單日期', !!dl, dl?dl.replace(/-/g,'/'):''],['預計到貨', !!arr]]:[]),
+    ['商品說明（選填）', !!v('fDesc'), '', true],
+  ];
+  const left=items.filter(x=>!x[1]&&!x[3]).length;
+  chk.innerHTML = items.map(([t,ok,note,opt])=>`<div class="${ok?'ok':(opt?'opt':'')}"><span>${ok?'✓':'○'}</span>${t}${note?`<em>${esc(note)}</em>`:''}</div>`).join('')
+    + `<div class="fprev-sum ${left?'':'done'}">${left?`還有 ${left} 項必填`:'必填都完成了，可以儲存 👍'}</div>`;
+}
+
 function _updateFilledState(){
+  clearTimeout(window._fPrevT); window._fPrevT=setTimeout(_renderFormPreview,120);
   _FORM_FIELDS.forEach(id=>{
     const el = document.getElementById(id);
     if(!el) return;
