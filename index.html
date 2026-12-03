@@ -110,6 +110,7 @@ input,select,textarea{font-family:var(--font)}
   --card-hover: 0 6px 24px rgba(0,0,0,.12);
 }
 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:4px 2px}
+@media(min-width:1200px){.pgrid{grid-template-columns:repeat(4,1fr);gap:18px}}
 @media(max-width:600px){.pgrid{grid-template-columns:repeat(2,1fr);gap:12px}}
 
 .pcard{background:#fff;border-radius:var(--r2);box-shadow:var(--card-shadow);cursor:pointer;transition:box-shadow .25s cubic-bezier(0.4,0,0.2,1),transform .25s cubic-bezier(0.4,0,0.2,1);overflow:hidden;display:flex;flex-direction:column}
@@ -124,7 +125,7 @@ input,select,textarea{font-family:var(--font)}
 .pbadge.pre{background:#5c4a8a}
 .pbadge.stk{background:#2d6a4f}
 .pbadge.sold{background:#888;top:8px;left:52px}
-.pbadge-new{position:absolute;top:8px;right:36px;background:#c0392b;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;letter-spacing:.6px}
+.pbadge-new{position:absolute;top:8px;right:42px;background:#c0392b;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;letter-spacing:.6px}
 .pfav{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.85);border:none;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:background .15s;backdrop-filter:blur(4px)}
 .pfav:hover{background:#fff}
 
@@ -138,12 +139,14 @@ input,select,textarea{font-family:var(--font)}
 .pinfo{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;min-height:20px}
 .ptag{font-size:10px;background:#f0ede8;color:#666;padding:2px 7px;border-radius:20px;font-weight:500}
 .ptag.dead{background:#fff3e0;color:#d84315}
+.ptag.dead.urgent{background:#d84315;color:#fff;font-weight:700}
+.pdep{font-size:11px;color:var(--ink3)}
 .pstock{font-size:11px;color:#2d6a4f;margin-top:2px;font-weight:500}
 .pstock.low{color:#d84315}
 .pstock.zero{color:#999}
-.pbuy{width:100%;margin-top:auto;padding-top:8px;height:36px;background:var(--acc2);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:background .15s}
+.pbuy{width:100%;margin-top:auto;height:36px;background:var(--acc2);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:background .15s}
 .pbuy:hover{background:#b8923e}
-.pbuy.off{background:#e0ddd8;color:#999;cursor:default;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;width:100%;margin-top:auto;padding-top:8px;height:36px;border:none}
+.pbuy.off{background:#e0ddd8;color:#999;cursor:default;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;width:100%;margin-top:auto;height:36px;border:none}
 
 /* ── PAGINATION ── */
 .pag{display:flex;justify-content:center;gap:5px;padding:28px 0}
@@ -893,6 +896,8 @@ textarea.fi{min-height:64px;resize:vertical}
 .flink:hover{color:var(--red)}
 #tab1 .fa{position:sticky;bottom:0;z-index:6;background:var(--white);margin:6px -22px -22px;padding:12px 22px 14px;border-radius:0 0 8px 8px;box-shadow:0 -6px 14px rgba(0,0,0,.05)}
 @media(max-width:768px){#tab1 .fa{margin:6px -12px -12px;padding:12px}}
+.dz-mobile{display:none}
+@media(hover:none) and (pointer:coarse){.dz-mobile{display:block}.dz-desktop{display:none}}   /* 手機沒有 ⌘V，改提示點選 */
 .kbd{display:inline-block;padding:0 5px;border:1px solid var(--border2);border-bottom-width:2px;border-radius:4px;background:var(--white);font-size:11px;font-family:inherit;color:var(--ink)}
 .img-up-spin{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--gold);border-radius:50%;animation:imgUpSpin .8s linear infinite}
 @keyframes imgUpSpin{to{transform:rotate(360deg)}}
@@ -1685,7 +1690,8 @@ textarea.fi{min-height:64px;resize:vertical}
                 ondrop="onImgDrop(event)"
                 onclick="document.getElementById('fImgFile').click()">
                 <div class="dz-icon">🖼️</div>
-                <div class="dz-text"><b style="color:var(--ink)">在網站上「複製圖片」後，回來直接按 <kbd class="kbd">⌘V</kbd>／<kbd class="kbd">Ctrl+V</kbd> 貼上</b><br><span style="font-size:12px">也可以拖拉圖片到這裡，或點此選擇檔案；可一次貼多張，拖曳縮圖調整順序</span></div>
+                <div class="dz-text dz-mobile"><b style="color:var(--ink)">點此選擇圖片</b><br><span style="font-size:12px">可一次選多張，第一張為主圖</span></div>
+                <div class="dz-text dz-desktop"><b style="color:var(--ink)">在網站上「複製圖片」後，回來直接按 <kbd class="kbd">⌘V</kbd>／<kbd class="kbd">Ctrl+V</kbd> 貼上</b><br><span style="font-size:12px">也可以拖拉圖片到這裡，或點此選擇檔案；可一次貼多張，拖曳縮圖調整順序</span></div>
               </div>
               <div id="imgPreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
             </div>
@@ -1871,7 +1877,7 @@ textarea.fi{min-height:64px;resize:vertical}
         <div class="fsec">⑤ 上架設定</div>
         <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
           <div style="display:flex;align-items:center;gap:8px">
-            <label class="fl" style="margin:0">上架狀態</label>
+            <label class="fl" style="margin:0;white-space:nowrap">上架狀態</label>
             <select class="fi" id="fStatus" style="width:110px"><option value="published">上架</option><option value="unlisted">先不上架</option></select>
           </div>
           <label class="r18-toggle-wrap" for="fIsR18">
@@ -2484,7 +2490,7 @@ function _deadlineCutoff(deadline){
 }
 
 // ── 快取版本號：每次改這裡都會自動清掉舊快取 ─────────────────
-const _CACHE_VERSION = 'v4';
+const _CACHE_VERSION = 'v5';   // v5：商品快取加入 createdAt（新上架判斷用）
 (function _bustCache(){
   if(localStorage.getItem('tf_p_ver') !== _CACHE_VERSION){
     localStorage.removeItem('tf_p');
@@ -2510,7 +2516,7 @@ let currentProductId=null, selectedVariant=null, detailQty=1;
 let selectedSpecOpts={}; // 多規格（多維度）目前選擇 {維度名稱: 選項值}
 let _currentSpecsConfig=null; // 後台表單目前編輯中的規格維度設定 {維度名稱:[選項...]}
 let currentPage = 1;          // 目前分頁
-const PAGE_SIZE = 12;          // 每頁顯示商品數
+const PAGE_SIZE = 16;          // 每頁顯示商品數
 // 已成立訂單的商品(防止重複下單)
 // 已下單紀錄：{productId: {variant: qty}} — 從 Supabase 即時計算，不存 localStorage
 let orderedQtyMap = {};
@@ -4324,7 +4330,7 @@ function getVis(){
   if(filter==='全部') list=[...pub];
   else if(filter==='已結單') list=[...closed];
   else if(filter==='我的收藏') list=pub.filter(p=>favs.map(String).includes(String(p.id)));
-  else if(filter==='新上架') list=pub.filter(p=>p.isNew);
+  else if(filter==='新上架') list=pub.filter(_isNewP);
   else if(filter==='現貨') list=pub.filter(p=>p.type==='現貨');
   else if(filter==='預購') list=pub.filter(p=>p.type==='預購');
   else if(filter==='未分類') list=pub.filter(p=>!p.ip&&!p.form);
@@ -4387,7 +4393,7 @@ function updCounts(){
   const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
   set('sbAll',   pub.length);
   set('sbFav',   favs.filter(id=>pub.find(p=>String(p.id)===String(id))).length);
-  set('sbNew',   pub.filter(p=>p.isNew).length);
+  set('sbNew',   pub.filter(_isNewP).length);
   set('sbStock', pub.filter(p=>p.type==='現貨').length);
   set('sbPre',   pub.filter(p=>p.type==='預購').length);
   set('sbOther', pub.filter(p=>!p.ip&&!p.form).length);
@@ -4509,6 +4515,28 @@ function clearSearch(){
   renderShop();
 }
 
+// 「新上架」：建立 14 天內的商品（沒有建立時間的舊資料不算新）
+const _NEW_DAYS = 14;
+function _isNewP(p){
+  if(!p.createdAt) return false;
+  const t = new Date(p.createdAt).getTime();
+  return !isNaN(t) && Date.now()-t < _NEW_DAYS*86400000;
+}
+// 卡片上的截單標籤：今天／剩幾天（3 天內紅色），其餘顯示 12/28 截單
+function _deadlineTag(p){
+  if(!p.deadline || p.type!=='預購') return '';
+  const c = _deadlineCutoff(p.deadline); if(!c) return '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const day = new Date(c); day.setHours(0,0,0,0);
+  const left = Math.round((day-today)/86400000);
+  if(left < 0) return '';
+  if(left === 0) return '<span class="ptag dead urgent">今天截單</span>';
+  if(left <= 3)  return `<span class="ptag dead urgent">剩 ${left} 天截單</span>`;
+  return `<span class="ptag dead">${c.getMonth()+1}/${c.getDate()} 截單</span>`;
+}
+// 簡單字串雜湊：用來判斷商品牆內容有沒有變（原本只比長度＋開頭，價格改了可能不會重畫）
+function _strHash(str){ let h=0; for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; } return h; }
+
 function renderShop(){
   updCounts();
   // 更新篩選Badge
@@ -4551,7 +4579,7 @@ function renderShop(){
     const bt     = p.type==='預購'?'預購':p.type==='現貨'?'現貨':'';
     const bc     = p.type==='預購'?'pre':p.type==='現貨'?'stk':'';
     const _exp   = p.type==='預購' && isDeadlinePassed(p.deadline);
-    const _isNew = p.isNew===true;
+    const _isNew = _isNewP(p);
     const _src   = (window._imgCache&&window._imgCache[p.id]) || p.imageUrl || PLACEHOLDER_IMG;
     const _inC   = cart.filter(x=>String(x.id)===String(p.id)).reduce((s,x)=>s+x.qty,0);
     // 首頁顯示：有規格庫存 → 各規格加總；無規格 → 總庫存
@@ -4589,11 +4617,8 @@ function renderShop(){
       +'<div class="pcat">'+p.brand+'</div>'
       +'<div class="pname">'+p.name+'</div>'
       +'<div class="pprice">'+(()=>{const r=getPriceRange(p);if(r.min!==r.max)return'<b class="pprice-range">NT$ '+r.min.toLocaleString()+' 起</b>';return'<b style="color:var(--acc);font-weight:700">NT$ '+r.min.toLocaleString()+'</b>';})()+'</div>'
-      +(p.limit||p.deadline||p.cnt>0?'<div class="pinfo">'
-        +(p.limit?'<span class="ptag">限購'+p.limit+'</span>':'')
-        +(p.deadline?'<span class="ptag dead">'+p.deadline+' 截單</span>':'')
-        +(p.type==='現貨'&&p.cnt>0?'<span class="ptag">'+p.cnt+' 件已售</span>':'')
-      +'</div>':'')
+      +(p.deposit>0&&p.type==='預購'?'<div class="pdep">訂金 NT$ '+Number(p.deposit).toLocaleString()+'</div>':'')
+      +((()=>{const _dt=_exp?'':_deadlineTag(p);const _sold=p.type==='現貨'&&p.cnt>0?'<span class="ptag">'+p.cnt+' 件已售</span>':'';return (_dt||_sold)?'<div class="pinfo">'+_dt+_sold+'</div>':'';})())
       +'<div style="margin-top:auto;padding-top:8px">'
       +_remHtml
       +_btnHtml
@@ -4602,7 +4627,7 @@ function renderShop(){
   }).join('');
 
   // 比對是否真的有變化（加入 page、filter 狀態確保切換時一定更新）
-  const _sig = filter+'|'+subFilter+'|'+searchQ+'|'+currentPage+'|'+_newHtml.length+'|'+_newHtml.slice(0,32);
+  const _sig = filter+'|'+subFilter+'|'+searchQ+'|'+currentPage+'|'+_newHtml.length+'|'+_strHash(_newHtml);
   if(grid.dataset.sig !== _sig){
     grid.innerHTML = _newHtml;
     grid.dataset.sig = _sig;
@@ -6274,6 +6299,7 @@ async function syncProductsFromSupabase(){
       description:   p.description != null ? (p.description || '') : null, // null=尚未載入，''=空說明
       status:        p.status         || 'published',
       isNew:         p.is_new         || false,
+      createdAt:     p.created_at     || '',
       isR18:         p.is_r18         === true,
       cnt:           p.order_count    || 0,
       stock:         p.stock          || 0,
@@ -6292,7 +6318,7 @@ async function syncProductsFromSupabase(){
         const _minProds = _cacheProds.map(p=>({
           id:p.id, name:p.name, brand:p.brand, price:p.price, deposit:p.deposit,
           type:p.type, deadline:p.deadline, arrival:p.arrival, ip:p.ip, form:p.form,
-          status:p.status, isNew:p.isNew, stockStatus:p.stockStatus, stock:p.stock,
+          status:p.status, isNew:p.isNew, createdAt:p.createdAt, stockStatus:p.stockStatus, stock:p.stock,
           variants:p.variants, variantPrices:p.variantPrices, variantStocks:p.variantStocks,
           imageUrl:p.imageUrl, imageUrls:p.imageUrls, emoji:p.emoji, cnt:p.cnt, limit:p.limit
         }));
@@ -8679,7 +8705,7 @@ async function saveProduct(continueAdd=false){
       imageUrl: data.imageUrl||'', imageUrls: data.imageUrls||[],
       variantPrices: data.variantPrices||{}, variantStocks: data.variantStocks||{},
       description: data.description||'', status: data.status||'published',
-      isNew: true, cnt: 0, stock: data.stock||0, stockStatus: data.stockStatus||'in_stock',
+      isNew: true, createdAt: new Date().toISOString(), cnt: 0, stock: data.stock||0, stockStatus: data.stockStatus||'in_stock',
     };
     products.unshift(_newP); // 加到最前面（最新上架）
   }
