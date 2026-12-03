@@ -4522,7 +4522,7 @@ function _isNewP(p){
   const t = new Date(p.createdAt).getTime();
   return !isNaN(t) && Date.now()-t < _NEW_DAYS*86400000;
 }
-// 卡片上的截單標籤：今天／剩幾天（3 天內紅色），其餘顯示 12/28 截單
+// 卡片上的截單標籤：今天／剩幾天（3 天內紅色），其餘顯示 12/28 截單；跨年顯示 2027/1/11 截單
 function _deadlineTag(p){
   if(!p.deadline || p.type!=='預購') return '';
   const c = _deadlineCutoff(p.deadline); if(!c) return '';
@@ -4532,7 +4532,9 @@ function _deadlineTag(p){
   if(left < 0) return '';
   if(left === 0) return '<span class="ptag dead urgent">今天截單</span>';
   if(left <= 3)  return `<span class="ptag dead urgent">剩 ${left} 天截單</span>`;
-  return `<span class="ptag dead">${c.getMonth()+1}/${c.getDate()} 截單</span>`;
+  // 跟今年不同年（例如明年 1 月）就加上年份，避免看錯
+  const _y = c.getFullYear()!==today.getFullYear() ? c.getFullYear()+'/' : '';
+  return `<span class="ptag dead">${_y}${c.getMonth()+1}/${c.getDate()} 截單</span>`;
 }
 // 簡單字串雜湊：用來判斷商品牆內容有沒有變（原本只比長度＋開頭，價格改了可能不會重畫）
 function _strHash(str){ let h=0; for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))|0; } return h; }
