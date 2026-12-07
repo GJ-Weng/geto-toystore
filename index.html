@@ -812,6 +812,7 @@ textarea.fi{min-height:64px;resize:vertical}
 /* 訂單品項：預計到貨月份標籤（深藍）／已出貨（綠） */
 .oi-arrival{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--red-light);color:var(--red);white-space:nowrap}
 .oi-arrival.shipped{background:#eef7f1;color:#2e7d32}
+.oi-arrival.cut{background:#fdecec;color:#dc2626}
 .oci-status:empty{display:none}
 /* 商品說明 */
 .pdesc{margin-top:14px;padding:14px 18px;background:var(--bg);border-radius:8px;border-left:3px solid var(--gold)}
@@ -920,6 +921,16 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-btn.aoc-b2{background:var(--white);border-color:var(--border2);color:var(--ink2)}
 .aoc-btn.aoc-b2:hover{border-color:var(--red);color:var(--red)}
 .aoc-more{position:relative}
+/* 訂單品項：逐件出貨／砍單 */
+.aoc-istate{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ist{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.ist.ok{background:#eef7f1;color:#2e7d32}
+.ist.cut{background:#fdecec;color:#dc2626}
+.ist-b{height:24px;padding:0 8px;border:1px solid var(--border2);border-radius:6px;background:var(--white);font-size:11px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.ist-b:hover{border-color:var(--red);color:var(--red)}
+.ist-b.cut:hover{border-color:#dc2626;color:#dc2626}
+.aoc-item.is-cut .aoc-iname,.aoc-item.is-cut .aoc-iprice{text-decoration:line-through;color:var(--ink3)}
+.aoc-item.is-cut .aoc-img{opacity:.45}
 /* ── 後台：桌機左側選單 ── */
 .aside{display:none}
 @media(min-width:1025px){
@@ -2709,7 +2720,7 @@ async function sendOrderEmail({ customerName, customerEmail, orderNum, items, to
         <tr>
           <td style="padding:10px 8px;border-bottom:1px solid #eee;font-size:13px">${it.product_name||''}${it.variant?' ('+it.variant+')':''}</td>
           <td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:center;font-size:13px">${it.qty}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:right;font-size:13px">NT$ ${((it.price||0)*(it.qty||1)).toLocaleString()}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:right;font-size:13px">NT$ ${((it.cut?0:(it.price||0)*(it.qty||1))).toLocaleString()}</td>
           ${hasDeposit?`<td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:right;font-size:13px;color:${it.deposit>0?'#c0392b':'#aaa'}">${it.deposit>0?'NT$ '+((it.deposit||0)*(it.qty||1)).toLocaleString()+'（'+it.deposit+'/件）':'—'}</td>`:''}
         </tr>`).join('')}
     </tbody>
@@ -2717,8 +2728,8 @@ async function sendOrderEmail({ customerName, customerEmail, orderNum, items, to
 
   // 金額摘要
   // 分別計算現貨合計與預購合計
-  const _emailStockTotal = _adjustItems.filter(i=>{ const p=products.find(x=>String(x.id)===String(i.product_id)); return p&&p.type==='現貨'; }).reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
-  const _emailPreTotal   = _adjustItems.filter(i=>{ const p=products.find(x=>String(x.id)===String(i.product_id)); return !p||p.type!=='現貨'; }).reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const _emailStockTotal = _adjustItems.filter(i=>{ const p=products.find(x=>String(x.id)===String(i.product_id)); return p&&p.type==='現貨'; }).reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
+  const _emailPreTotal   = _adjustItems.filter(i=>{ const p=products.find(x=>String(x.id)===String(i.product_id)); return !p||p.type!=='現貨'; }).reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
 
   const amountHtml = hasDeposit
     ? '<div style="background:#fff4e5;border-radius:8px;padding:14px 16px;margin:12px 0">'
@@ -3986,6 +3997,7 @@ function _fmtArrivalMonth(raw){
   return m ? `${m[1]}年${parseInt(m[2],10)}月` : String(raw);   // 非日期格式（例如「年底」）原樣顯示
 }
 function _orderItemArrivalTag(it, o){
+  if(it && it.cut) return (o && o.status==='cancelled') ? '' : '<span class="oi-arrival cut">✕ 廠商砍單・不收費</span>';
   if(!o || ['cancelled','shipped'].includes(o.status)) return '';
   if(it.shipped === true) return '<span class="oi-arrival shipped">✓ 已出貨</span>';
   const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
@@ -4014,7 +4026,7 @@ function renderOrdersList(){
     }
     const si = oStatusInfo(o.status, o.price);
     const dep = o.price || 0;
-    const realTotal = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+    const realTotal = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
     const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
     return `<div class="order-card" onclick="openOrderDetail(${o.id})">
       <div class="order-card-head">
@@ -4074,7 +4086,7 @@ function openOrderDetail(orderId){
   }
   const si = oStatusInfo(o.status, o.price);
   const dep = o.price || 0; // 應付訂金直接用 orders.price（管理員可調整過）
-  const total = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const total = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const tail = Math.max(0, total - dep);
   const canCancel = (o.status==='new');
   const hasDep = dep > 0; // 是否需要付訂金
@@ -9373,7 +9385,7 @@ function exportOrdersCSV(){
     }
 
     // 商品原總價：逐項「單價 × 數量」加總
-    const origTotal = items.reduce((sum,it)=>sum+(it.price||0)*(it.qty||1), 0);
+    const origTotal = items.reduce((sum,it)=>sum+(it.cut?0:(it.price||0)*(it.qty||1)), 0);
     // 實收已付（訂金）：以訂單上的 price 欄位為準（後台調整金額後會直接寫回這裡），
     // 若該欄位為 null（極舊資料）才退回去加總每個商品自己的 deposit 欄位
     const actualPaid = (o.price != null) ? (o.price||0) : items.reduce((sum,it)=>sum+(it.deposit||0), 0);
@@ -9386,7 +9398,7 @@ function exportOrdersCSV(){
     const statusLabel = aoStatusInfo(o).label;
 
     // 多商品訂單：商品名稱／選取規格／購買數量三欄都用「 | 」依序對齊串接，方便人工核對
-    const namesStr    = items.map(it=>it.product_name||'').join(' | ');
+    const namesStr    = items.map(it=>(it.cut?'[砍單] ':'')+(it.product_name||'')).join(' | ');
     const variantsStr = items.map(it=>it.variant||'-').join(' | ');
     const qtysStr      = items.map(it=>String(it.qty||1)).join(' | ');
 
@@ -9466,7 +9478,7 @@ function _aoRenderStats(){
     let items=[];
     try{items=JSON.parse(o.note||'[]');}catch(e){}
     if(!Array.isArray(items)||!items.length) return s+(o.price||0);
-    return s+items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0);
+    return s+items.reduce((ss,i)=>ss+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   },0);
 
   // 待收尾款：進行中訂單（paid + partial）的商品總額 - 已收訂金
@@ -9475,7 +9487,7 @@ function _aoRenderStats(){
     let items=[];
     try{items=JSON.parse(o.note||'[]');}catch(e){}
     if(!Array.isArray(items)||!items.length) return s+(o.price||0);
-    return s+items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0);
+    return s+items.reduce((ss,i)=>ss+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   },0);
   const pendingTail = Math.max(0, pendingTotal - depositAmt);
 
@@ -9722,7 +9734,7 @@ function _aoOrderArrivalMonths(o){
   if(!Array.isArray(items)) return [];
   const set = new Set();
   items.forEach(it=>{
-    if(it.shipped===true) return;
+    if(it.shipped===true || it.cut) return;
     const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
     const raw = String(prod?.arrival || it.arrival || '').trim();
     const m = raw.match(/^(\d{4})[-\/.年](\d{1,2})/);
@@ -9774,6 +9786,7 @@ function _aoRenderCards(){
   ol.innerHTML=list.map(o=>{
     let items=[];
     try{items=JSON.parse(o.note||'[]');}catch(e){}
+    const _hasNoteItems = Array.isArray(items) && items.length>0;   // 舊格式訂單沒有品項清單，不能逐件標記
     if(!Array.isArray(items)||!items.length){
       items=[{product_emoji:o.product_emoji,product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price}];
     }
@@ -9826,16 +9839,24 @@ function _aoRenderCards(){
         <span class="aoc-status" style="background:${si.bg};color:${si.color}">${si.label}</span>
       </div>
       <div class="aoc-items">
-        ${items.map(it=>{
+        ${items.map((it,_idx)=>{
           const prod=products.find(p=>String(p.id)===String(it.product_id));
-          return `<div class="aoc-item">
+          const _canEdit = _hasNoteItems && !['cancelled','shipped'].includes(o.status) && items.length>1;
+          // 狀態標籤（已出貨／廠商砍單）由左邊的 _orderItemArrivalTag 顯示，這裡只放按鈕
+          const _ist = !_canEdit ? ''
+            : (it.cut || it.shipped) ? `<button class="ist-b" onclick="aoSetItemState(${o.id},${_idx},'')" title="改回未出貨">↩ 復原</button>`
+            : `<button class="ist-b" onclick="aoSetItemState(${o.id},${_idx},'shipped')">✓ 這件已出貨</button><button class="ist-b cut" onclick="aoSetItemState(${o.id},${_idx},'cut')">✕ 砍單</button>`;
+          return `<div class="aoc-item${it.cut?' is-cut':''}">
             <div class="aoc-img">${(it.imageUrl||prod?.imageUrl)?`<img loading="lazy" src="${it.imageUrl||prod.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover">`:`<img loading="lazy" src="${PLACEHOLDER_IMG}" style="width:100%;height:100%;object-fit:cover">`}</div>
             <div style="flex:1">
               <div class="aoc-iname">${it.product_name||''}</div>
               ${it.variant?`<div class="aoc-ivar">${it.variant}</div>`:''}
               ${_orderItemArrivalTag(it, o)}
             </div>
-            <div class="aoc-iprice">NT$${((it.price||0)).toLocaleString()} <span style="color:var(--ink3);font-weight:400">×${it.qty||1}</span></div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+              <div class="aoc-iprice">NT$${((it.price||0)).toLocaleString()} <span style="color:var(--ink3);font-weight:400">×${it.qty||1}</span></div>
+              ${_ist?`<div class="aoc-istate">${_ist}</div>`:''}
+            </div>
           </div>`;
         }).join('')}
       </div>
@@ -9850,13 +9871,14 @@ function _aoRenderCards(){
           let _it=[];
           try{_it=JSON.parse(o.note||'[]');}catch(e){}
           if(!Array.isArray(_it)||!_it.length) _it=[{price:o.price,deposit:0}];
-          const _tot = _it.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+          const _tot = _it.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
           // o.price = 實際收取的訂金（比 items.deposit 更準確，尤其首購50%時）
           const _dep = (o.price != null) ? (o.price||0) : _it.reduce((s,i)=>s+(i.deposit||0),0);
           const _tail= _tot-_dep;
           return `<div class="aoc-money">
             ${_dep>0?`<span>訂金 <b style="color:#e67300">NT$${_dep.toLocaleString()}</b></span>`:''}
             ${_dep>0&&_tail>0?`<span>尾款 <b>NT$${_tail.toLocaleString()}</b></span>`:''}
+            ${_tail<0?`<span style="color:#dc2626">應退訂金 <b>NT$${(-_tail).toLocaleString()}</b></span>`:''}
             <span class="aoc-total">NT$${_tot.toLocaleString()}</span>
           </div>`;
         })()}
@@ -10026,6 +10048,45 @@ async function aoUpdateStatus(id, newStatus){
   }
 }
 
+// ─── 訂單品項：逐件標記「已出貨」或「廠商砍單」───────────────
+// 砍單的品項不計入訂單金額、尾款、完成收入；剩下的品項都出貨後，詢問是否把訂單改成已完成
+async function aoSetItemState(id, idx, state){
+  const o = _allAdminOrders.find(x=>x.id===id);
+  if(!o) return;
+  let items=[];
+  try{ items=JSON.parse(o.note||'[]'); }catch(e){ return; }
+  const it = items[idx]; if(!it) return;
+  const name = (it.product_name||'')+(it.variant?`（${it.variant}）`:'');
+  if(state==='cut' && !confirm(`確定「${name}」被廠商砍單？\n\n這件商品會從訂單金額扣除（不收費），客人在「我的訂單」會看到「廠商砍單」。`)) return;
+  const today = new Date().toISOString().slice(0,10);
+  delete it.cut; delete it.cut_at; delete it.shipped; delete it.shipped_at;
+  if(state==='cut'){ it.cut=true; it.cut_at=today; }
+  if(state==='shipped'){ it.shipped=true; it.shipped_at=today; }
+  await _sbReady;
+  const note = JSON.stringify(items);
+  const {error} = await _sb.from('orders').update({note}).eq('id',id);
+  if(error){ showToast('❌ 更新失敗：'+error.message); return; }
+  o.note = note;
+  _aoRenderStats(); _aoRenderCards();
+  showToast(state==='cut'?'✕ 已標記砍單':state==='shipped'?'✓ 已標記出貨':'↩ 已復原');
+
+  const active = items.filter(i=>!i.cut);
+  // 全部砍單 → 建議取消整張訂單（會跳出取消確認，並通知客人）
+  if(!active.length){
+    setTimeout(()=>aoUpdateStatus(id,'cancelled'), 150);
+    return;
+  }
+  // 沒砍單的都出貨了 → 建議改成已完成
+  if(active.every(i=>i.shipped)){
+    setTimeout(()=>aoUpdateStatus(id,'shipped'), 150);
+    return;
+  }
+  // 第一次有品項出貨、訂單還是「已成立」→ 建議改成部分出貨（會通知客人）
+  if(state==='shipped' && o.status==='paid'){
+    setTimeout(()=>aoUpdateStatus(id,'partial'), 150);
+  }
+}
+
 // ─── 恢復已取消訂單（管理員反悔鎖）────────────────────────────
 async function restoreOrder(id){
   const o = _allAdminOrders.find(x=>x.id===id);
@@ -10117,7 +10178,7 @@ function openPostModal(orderId){
   // 帶入訂單資訊
   let items=[];
   try{ items=JSON.parse(o.note||'[]'); }catch(e){}
-  const total = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const total = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const dep   = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
   const tail  = Math.max(0, total - dep);
 
@@ -10325,7 +10386,7 @@ function _renderUserList(){
         const cancelled = g.orders.filter(o=>o.status==='cancelled');
         const spent = completed.reduce((s,o)=>{
           let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-          return s+(items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0)||o.price||0);
+          return s+(items.reduce((ss,i)=>ss+(i.cut?0:(i.price||0)*(i.qty||1)),0)||o.price||0);
         },0);
         const isRegular = completed.length >= 3;
         const searchKey = g.name||g.phone||'';
@@ -10376,7 +10437,7 @@ function searchCustomer(){
     const cancelled  = g.orders.filter(o=>o.status==='cancelled');
     const totalSpent = completed.reduce((s,o)=>{
       let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-      return s + (items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0) || o.price||0);
+      return s + (items.reduce((ss,i)=>ss+(i.cut?0:(i.price||0)*(i.qty||1)),0) || o.price||0);
     },0);
     const totalDeposit = g.orders.filter(o=>['paid','partial','shipped'].includes(o.status))
       .reduce((s,o)=>s+(o.price||0),0);
@@ -10412,7 +10473,7 @@ function searchCustomer(){
           const si=aoStatusInfo(o);
           const dateStr=o.created_at?new Date(o.created_at).toLocaleDateString('zh-TW'):'';
           let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-          const total=items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0)||o.price||0;
+          const total=items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0)||o.price||0;
           return `<div style="padding:10px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <span style="font-family:monospace;font-size:12px;color:var(--ink2)">#${o.order_code||o.id}</span>
             <span style="font-size:11px;background:${si.bg};color:${si.color};padding:1px 7px;border-radius:10px;font-weight:600">${si.label}</span>
@@ -10439,7 +10500,7 @@ async function sendStatusEmail(o, newStatus){
   if(!Array.isArray(items)||!items.length){
     items=[{product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price,deposit:0}];
   }
-  const total = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const total = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const dep   = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
   const tail  = Math.max(0, total - dep);
 
@@ -10611,7 +10672,7 @@ function renderFwlTab(){
   // 計算各組總金額
   const calcTotal = (orders) => orders.reduce((s,o)=>{
     let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-    return s + (items.reduce((ss,i)=>ss+(i.price||0)*(i.qty||1),0) || o.price||0);
+    return s + (items.reduce((ss,i)=>ss+(i.cut?0:(i.price||0)*(i.qty||1)),0) || o.price||0);
   }, 0);
 
   const _pendingClaim = groups.done;   // 待請款訂單列表
@@ -10659,7 +10720,7 @@ function renderFwlTab(){
       ? '<div style="font-size:13px;font-weight:700;margin-bottom:10px;color:#2e7d32">✅ 待請款訂單</div>'
         +_pendingClaim.map(o=>{
           let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-          const total=items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0)||0;
+          const total=items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0)||0;
           const dateStr=o.created_at?new Date(o.created_at).toLocaleDateString('zh-TW'):'';
           return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--white);border-radius:8px;margin-bottom:6px;border-left:3px solid #2e7d32">'
             +'<div style="flex:1">'
@@ -10677,7 +10738,7 @@ function renderFwlTab(){
       ? '<div style="font-size:13px;font-weight:700;margin:16px 0 10px;color:#e67300">🕐 進行中訂單</div>'
         +groups.active.map(o=>{
           let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-          const total=items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0)||0;
+          const total=items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0)||0;
           const si=aoStatusInfo(o);
           const dateStr=o.created_at?new Date(o.created_at).toLocaleDateString('zh-TW'):'';
           return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--white);border-radius:8px;margin-bottom:6px;border-left:3px solid #f9b84b">'
@@ -10700,7 +10761,7 @@ function renderFwlTab(){
         +'<div style="margin-top:8px">'
         +groups.claimed.map(o=>{
           let items=[]; try{items=JSON.parse(o.note||'[]');}catch(e){}
-          const total=items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0)||0;
+          const total=items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0)||0;
           const dateStr=o.created_at?new Date(o.created_at).toLocaleDateString('zh-TW'):'';
           return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--bg);border-radius:8px;margin-bottom:6px;border-left:3px solid #ccc;opacity:.75">'
             +'<div style="flex:1">'
@@ -10857,7 +10918,7 @@ function bsGenScript(){
     // 尾款計算：用訂單層級的「實際已收訂金(o.price)」反推每個商品的尾款比例
     // 避免用 item.deposit（商品頁設定的固定訂金），因為首購50%等情境下實際收的訂金不同
     const itemTotal = (item.price||0) * (item.qty||1);
-    const orderTotal = items.reduce((s,it)=>(s+(it.price||0)*(it.qty||1)),0);
+    const orderTotal = items.reduce((s,it)=>(s+(it.cut?0:(it.price||0)*(it.qty||1))),0);
     const orderActualPaid = order.price || 0; // 訂單實際已收訂金
     // 按此商品佔整筆訂單的金額比例，分攤已收訂金，算出此商品的尾款
     const itemPaidRatio = orderTotal > 0 ? itemTotal / orderTotal : 0;
@@ -11102,7 +11163,7 @@ async function doSendShipEmail(orderId){
   let items=[];
   try{items=JSON.parse(o.note||'[]');}catch(e){}
   if(!Array.isArray(items)||!items.length) items=[{product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price,deposit:0}];
-  const totalAmt = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const totalAmt = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const dep      = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
   const tail     = Math.max(0, totalAmt - dep);
 
@@ -11156,7 +11217,7 @@ function openMyshipModal(orderId){
     items=[{product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price,deposit:0}];
   }
 
-  const total   = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const total   = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const dep     = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
   const tail    = Math.max(0, total - dep); // 尾款 = 顧客需在賣場付的金額
   const custName= o.customer_name||'顧客';
@@ -11269,7 +11330,7 @@ function gen711Script(orderId){
     items=[{product_name:o.product_name,variant:o.variant,qty:o.qty||1,price:o.price,deposit:0}];
   }
 
-  const totalAmt   = items.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const totalAmt   = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const depositAmt = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
   const tailAmt    = Math.max(0, totalAmt - depositAmt);
   const payAmt     = tailAmt > 0 ? tailAmt : totalAmt;
@@ -11770,7 +11831,7 @@ function _onAdjustPriceInput(el){
 }
 
 function _updateAdjustTotal(){
-  const total = _adjustItems.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  const total = _adjustItems.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const el = document.getElementById('adjustAmtTotalDisplay');
   if(el) el.textContent = 'NT$ ' + total.toLocaleString();
 }
