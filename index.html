@@ -437,11 +437,13 @@ textarea.fi{min-height:64px;resize:vertical}
   .fr.c3,.fr.c4{grid-template-columns:1fr 1fr!important}
   /* 訂單管理 */
   .ao-topbar{flex-wrap:wrap;gap:6px}
-  .ao-tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;min-width:0}
+  .ao-tabs{-webkit-overflow-scrolling:touch}
   .ao-tab{white-space:nowrap;flex-shrink:0}
-  .ao-search{width:100%;order:10}
+  .ao-search{width:100%;flex-basis:100%;min-width:0}
   .ao-search input{width:100%}
-  .ao-stats{grid-template-columns:repeat(3,1fr);gap:6px}
+  .ao-sel{flex:1;min-width:0;max-width:none}
+  .ao-stats{grid-template-columns:repeat(4,1fr);gap:6px}
+  .ao-stat.money{grid-column:span 2}
   .ao-stat{padding:8px 6px}
   .ao-stat-n{font-size:16px}
   /* 訂單卡片 */
@@ -845,17 +847,49 @@ textarea.fi{min-height:64px;resize:vertical}
 
 
 /* ─── ADMIN ORDER PANEL ─────────────────────────────────── */
-.ao-topbar{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
-.ao-tabs{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.ao-topbar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.ao-tabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding-bottom:2px}
+.ao-tabs::-webkit-scrollbar{display:none}
 .ao-tab{height:32px;padding:0 14px;border-radius:20px;border:1px solid var(--border2);font-size:12px;font-weight:500;color:var(--ink2);cursor:pointer;background:var(--white);transition:all .15s;white-space:nowrap}
 .ao-tab:hover{border-color:var(--ink)}
 .ao-tab.act{background:var(--ink);color:#fff;border-color:var(--ink)}
-.ao-search{display:flex;align-items:center;background:var(--bg);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden;height:34px}
-.ao-search input{border:none;background:transparent;padding:0 12px;font-size:13px;outline:none;width:200px;font-family:var(--font)}
-.ao-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
-.ao-stat{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:12px 14px;text-align:center}
-.ao-stat-n{font-size:22px;font-weight:700;color:var(--ink);margin-bottom:2px}
-.ao-stat-l{font-size:11px;color:var(--ink3)}
+.ao-search{display:flex;align-items:center;background:var(--white);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden;height:34px;flex:1;min-width:220px}
+.ao-search:focus-within{border-color:var(--red)}
+.ao-search-ic{padding-left:10px;font-size:12px;opacity:.6}
+.ao-search input{border:none;background:transparent;padding:0 10px;font-size:13px;outline:none;width:100%;font-family:var(--font)}
+.ao-sel{height:34px;border:1px solid var(--border2);border-radius:var(--r);padding:0 10px;font-size:12px;background:var(--white);color:var(--ink2);cursor:pointer;max-width:220px}
+.ao-tools{position:relative}
+.ao-tools summary{list-style:none;height:34px;padding:0 12px;display:flex;align-items:center;border:1px solid var(--border2);border-radius:var(--r);font-size:12px;color:var(--ink2);cursor:pointer;background:var(--white);white-space:nowrap;user-select:none}
+.ao-tools summary::-webkit-details-marker{display:none}
+.ao-tools[open] summary{border-color:var(--red);color:var(--red)}
+.ao-tools-menu{position:absolute;right:0;top:38px;z-index:30;min-width:210px;background:var(--white);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column}
+.ao-tools-menu button{height:34px;text-align:left;padding:0 12px;border:none;background:none;font-size:13px;color:var(--ink2);border-radius:6px;cursor:pointer;white-space:nowrap}
+.ao-tools-menu button:hover{background:var(--bg)}
+.ao-tools-menu button.danger{color:#dc2626}
+.ao-tools-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+/* 訂單管理：平板／手機 */
+@media(max-width:1024px){ #tab3{padding:12px 10px} }
+@media(max-width:768px){
+  #tab3 .ao-stats{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}
+  #tab3 .ao-stats::-webkit-scrollbar{display:none}
+  #tab3 .ao-stat{flex:0 0 auto;min-width:88px;padding:8px 10px}
+  #tab3 .ao-stat-l{white-space:nowrap}
+  #tab3 .ao-stat-n{font-size:17px}
+  #tab3 .ao-stat.money .ao-stat-n{font-size:14px;line-height:26px}
+  #tab3 .ao-topbar .ao-sel{flex:1 1 40%;min-width:0;max-width:none}
+  #tab3 .ao-topbar .ao-refresh,.ao-topbar .ao-tools{flex:1 1 40%}
+  #tab3 .ao-topbar .ao-refresh{justify-content:center;height:34px}
+  #tab3 .ao-tools summary{justify-content:center}
+}
+.ao-stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.ao-stat{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:9px 12px;cursor:pointer;transition:border-color .15s;min-width:0}
+.ao-stat:hover{border-color:var(--ink3)}
+.ao-stat.money{cursor:default}
+.ao-stat.money:hover{border-color:var(--border)}
+.ao-stat.hot{border-color:#f5c27a;background:#fffaf2}
+.ao-stat-n{font-size:20px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ao-stat.money .ao-stat-n{font-size:16px;line-height:30px}
+.ao-stat-l{font-size:11px;color:var(--ink3);margin-bottom:2px}
 .ao-stat.pending .ao-stat-n{color:#e67300}
 .ao-stat.confirmed .ao-stat-n{color:#1a56c4}
 .ao-stat.shipped .ao-stat-n{color:#2e7d32}
@@ -2027,24 +2061,33 @@ textarea.fi{min-height:64px;resize:vertical}
     <!-- TAB 3: 訂單管理 -->
     <div id="tab3" style="display:none">
       <div class="ao-stats" id="aoStats"></div>
+      <!-- 狀態分頁：獨立一列，放不下時左右滑動 -->
+      <div class="ao-tabs" id="aoTabs"></div>
+      <!-- 工具列：搜尋＋篩選＋排序；不常用功能收進「更多工具」 -->
       <div class="ao-topbar">
-        <div class="ao-tabs" id="aoTabs"></div>
         <div class="ao-search">
+          <span class="ao-search-ic">🔍</span>
           <input id="aoSearch" placeholder="搜尋姓名、電話、訂單編號…" oninput="aoDoSearch()">
         </div>
-        <select id="aoArrival" onchange="_aoRenderCards()" title="只顯示含有該月到貨商品（尚未出貨）的訂單" style="height:34px;border:1px solid var(--border2);border-radius:var(--r);padding:0 10px;font-size:12px;background:var(--white);color:var(--ink2);cursor:pointer;max-width:200px">
+        <select id="aoArrival" class="ao-sel" onchange="_aoRenderCards()" title="只顯示含有該月到貨商品（尚未出貨）的訂單">
           <option value="">📦 全部到貨月份</option>
         </select>
-        <select id="aoSort" onchange="_aoRenderCards()" style="height:34px;border:1px solid var(--border2);border-radius:var(--r);padding:0 10px;font-size:12px;background:var(--white);color:var(--ink2);cursor:pointer">
+        <select id="aoSort" class="ao-sel" onchange="_aoRenderCards()">
           <option value="time">依時間排序</option>
           <option value="priority">依優先（常客＞量＞時間）</option>
         </select>
-        <button class="ao-refresh" onclick="renderOrderList()">↻ 重新整理</button>
-        <button onclick="openCustomerSearch()" style="height:34px;padding:0 12px;border:1px solid #1a56c4;border-radius:var(--r);font-size:12px;font-weight:600;color:#1a56c4;background:#e8f0fc;cursor:pointer;white-space:nowrap">👤 顧客查詢</button>
-        <button onclick="openUserList()" style="height:34px;padding:0 12px;border:1px solid #2e7d32;border-radius:var(--r);font-size:12px;font-weight:600;color:#2e7d32;background:#eef7f1;cursor:pointer;white-space:nowrap">👥 用戶清單</button>
-        <button id="batchCancelBtn" onclick="toggleBatchMode()" style="height:34px;padding:0 12px;border:1px solid #e67300;border-radius:var(--r);font-size:12px;font-weight:600;color:#e67300;background:#fff8f0;cursor:pointer;white-space:nowrap">☑ 批量取消</button>
-        <button onclick="openClearCancelledModal()" style="height:34px;padding:0 12px;border:1px solid #dc2626;border-radius:var(--r);font-size:12px;font-weight:600;color:#dc2626;background:#fff5f5;cursor:pointer;white-space:nowrap">🗑 清除已取消</button>
-        <button onclick="exportOrdersCSV()" style="height:34px;padding:0 14px;border:1px solid var(--gold);border-radius:var(--r);font-size:12px;font-weight:700;color:#8a6d1f;background:var(--gold-light);cursor:pointer;white-space:nowrap">📥 匯出訂單對帳單 (CSV)</button>
+        <button class="ao-refresh" onclick="renderOrderList()" title="重新讀取全部訂單">↻ 重新整理</button>
+        <details class="ao-tools">
+          <summary>⋯ 更多工具</summary>
+          <div class="ao-tools-menu" onclick="if(event.target.closest('button'))this.closest('details').open=false">
+            <button onclick="openCustomerSearch()">👤 顧客查詢</button>
+            <button onclick="openUserList()">👥 用戶清單</button>
+            <button onclick="exportOrdersCSV()">📥 匯出訂單對帳單（CSV）</button>
+            <hr>
+            <button id="batchCancelBtn" onclick="toggleBatchMode()">☑ 批量取消訂單</button>
+            <button class="danger" onclick="openClearCancelledModal()">🗑 清除已取消訂單</button>
+          </div>
+        </details>
       </div>
       <!-- 批量操作列 -->
       <div id="batchBar" style="display:none;background:#fff4e5;border:1px solid #f9b84b;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:none;align-items:center;gap:12px;flex-wrap:wrap">
@@ -9436,14 +9479,15 @@ function _aoRenderStats(){
   },0);
   const pendingTail = Math.max(0, pendingTotal - depositAmt);
 
+  // 精簡成一列：左邊 4 個筆數、右邊 3 個金額（點筆數可直接切換分頁）
   document.getElementById('aoStats').innerHTML=`
-    <div class="ao-stat"><div class="ao-stat-n">${counts.all}</div><div class="ao-stat-l">全部訂單</div></div>
-    <div class="ao-stat pending"><div class="ao-stat-n">${counts.new}</div><div class="ao-stat-l">待處理</div></div>
-    <div class="ao-stat confirmed"><div class="ao-stat-n">${counts.paid+counts.partial+counts.pickup_ready}</div><div class="ao-stat-l">進行中</div></div>
-    <div class="ao-stat shipped"><div class="ao-stat-n">${counts.shipped}</div><div class="ao-stat-l">已完成</div></div>
-    <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#e67300">NT$${depositAmt.toLocaleString()}</div><div class="ao-stat-l">已收訂金</div></div>
-    <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#1a56c4">NT$${pendingTail.toLocaleString()}</div><div class="ao-stat-l">待收尾款</div></div>
-    <div class="ao-stat"><div class="ao-stat-n" style="font-size:15px;color:#2e7d32">NT$${totalRevenue.toLocaleString()}</div><div class="ao-stat-l">完成總收入</div></div>`;
+    <div class="ao-stat ${counts.new?'pending hot':''}" onclick="aoSetTab('new')"><div class="ao-stat-l">待處理</div><div class="ao-stat-n">${counts.new}</div></div>
+    <div class="ao-stat confirmed" onclick="aoSetTab('active')"><div class="ao-stat-l">進行中</div><div class="ao-stat-n">${counts.paid+counts.partial+counts.pickup_ready}</div></div>
+    <div class="ao-stat shipped" onclick="aoSetTab('shipped')"><div class="ao-stat-l">已完成</div><div class="ao-stat-n">${counts.shipped}</div></div>
+    <div class="ao-stat" onclick="aoSetTab('all')"><div class="ao-stat-l">全部訂單</div><div class="ao-stat-n">${counts.all}</div></div>
+    <div class="ao-stat money"><div class="ao-stat-l">已收訂金</div><div class="ao-stat-n" style="color:#e67300">NT$${depositAmt.toLocaleString()}</div></div>
+    <div class="ao-stat money"><div class="ao-stat-l">待收尾款</div><div class="ao-stat-n" style="color:#1a56c4">NT$${pendingTail.toLocaleString()}</div></div>
+    <div class="ao-stat money"><div class="ao-stat-l">完成總收入</div><div class="ao-stat-n" style="color:#2e7d32">NT$${totalRevenue.toLocaleString()}</div></div>`;
 }
 
 function _aoRenderTabs(){
@@ -9525,6 +9569,10 @@ async function clearCancelledOrders(range){
 }
 
 function aoSetTab(key){_aoTab=key;_aoRenderTabs();_aoRenderCards();}
+// 點選單外面時，自動收起「⋯ 更多」「⋯ 更多工具」選單
+document.addEventListener('click', e=>{
+  document.querySelectorAll('details.ao-tools[open], details.aoc-more[open]').forEach(d=>{ if(!d.contains(e.target)) d.open=false; });
+});
 
 // ─── 批量取消 ────────────────────────────────────────────────
 let _batchMode = false;
@@ -9602,7 +9650,7 @@ function toggleBatchMode(){
   const bar = document.getElementById('batchBar');
   const btn = document.getElementById('batchCancelBtn');
   if(bar){ bar.style.display = _batchMode ? 'flex' : 'none'; }
-  if(btn){ btn.style.background = _batchMode ? '#e67300' : '#fff8f0'; btn.style.color = _batchMode ? '#fff' : '#e67300'; }
+  if(btn){ btn.textContent = _batchMode ? '☑ 結束批量取消' : '☑ 批量取消訂單'; }
   _aoRenderCards();
 }
 
