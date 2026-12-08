@@ -2078,7 +2078,7 @@ textarea.fi{min-height:64px;resize:vertical}
       <div class="ao-topbar">
         <div class="ao-search">
           <span class="ao-search-ic">🔍</span>
-          <input id="aoSearch" placeholder="搜尋姓名、電話、訂單編號…" oninput="aoDoSearch()">
+          <input id="aoSearch" placeholder="搜尋姓名、電話、Email、末五碼、商品、備註…（空格可多條件）" oninput="aoDoSearch()">
         </div>
         <select id="aoArrival" class="ao-sel" onchange="_aoRenderCards()" title="只顯示含有該月到貨商品（尚未出貨）的訂單">
           <option value="">📦 全部到貨月份</option>
@@ -7351,13 +7351,36 @@ function loadSettings(){
   if(es) es.value=emailjsConfig.serviceId||'';
   if(et) et.value=emailjsConfig.templateId||'';
 }
-function saveSettings(){
+async function saveSettings(){
   shopSettings.bankName = document.getElementById('sBankName').value.trim();
   shopSettings.bankCode = document.getElementById('sBankCode').value.trim();
   shopSettings.bankAccount = document.getElementById('sBankAcct').value.trim();
   shopSettings.bankHolder = document.getElementById('sBankHolder').value.trim();
   shopSettings.bankNote = document.getElementById('sBankNote').value.trim();
-  persist(); showToast('✅ 匯款設定已儲存');
+  if(!shopSettings.bankAccount){ showToast('⚠️ 帳號不能空白'); return; }
+  persist();
+  try{
+    await _db.collection('_settings').doc('shop').set({
+      bankName: shopSettings.bankName, bankCode: shopSettings.bankCode,
+      bankAccount: shopSettings.bankAccount, bankHolder: shopSettings.bankHolder,
+      bankNote: shopSettings.bankNote, updated_at: new Date().toISOString()
+    }, { merge:true });
+    showToast('✅ 匯款設定已儲存，所有客人都會看到新帳號');
+  }catch(e){
+    console.error('saveSettings', e);
+    showToast('❌ 雲端儲存失敗（只存在這台電腦）：' + (e.code||e.message||''));
+  }
+}
+
+// 從雲端讀取匯款設定（每次開網頁讀 1 次）；讀不到就沿用本機快取／預設值
+async function _loadShopSettings(){
+  try{
+    const d = await _db.collection('_settings').doc('shop').get();
+    if(!d.exists) return;
+    const v = d.data()||{};
+    ['bankName','bankCode','bankAccount','bankHolder','bankNote'].forEach(k=>{ if(v[k]) shopSettings[k]=v[k]; });
+    try{ localStorage.setItem('tf_cfg', JSON.stringify(shopSettings)); }catch(e){}
+  }catch(e){ console.warn('_loadShopSettings', e.code||e.message); }
 }
 function saveEmailJS(){
   const key = document.getElementById('sEjsKey')?.value.trim()||'';
@@ -9725,6 +9748,22 @@ function _getPriorityScore(o){
   // 分數：常客數 * 1000 + 訂單量 * 10(時間由排序位置決定)
   return completedCount * 1000 + qty * 10;
 }
+// 訂單搜尋用文字：姓名、電話、Email、編號、末五碼、配送、地址、備註、所有品項與規格
+const _aoSearchCache = new WeakMap();
+function _aoSearchText(o){
+  const key = [o.note,o.admin_note,o.payment_code,o.customer_name,o.phone,o.store,o.status].join('\u0001');
+  const c = _aoSearchCache.get(o);
+  if(c && c.key===key) return c.text;
+  let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  if(!Array.isArray(items)) items=[];
+  const text = [
+    o.customer_name, o.phone, o.user_email, '#'+o.id, o.order_code, o.payment_code,
+    o.store, o.shipping_addr, o.admin_note, o.product_name, o.variant,
+    ...items.map(i=>(i.product_name||'')+' '+(i.variant||''))
+  ].filter(Boolean).join(' ').toLowerCase();
+  _aoSearchCache.set(o,{key,text});
+  return text;
+}
 function aoDoSearch(){_aoQuery=document.getElementById('aoSearch').value.trim().toLowerCase();_aoRenderCards();}
 
 // 訂單裡「還沒出貨」品項的到貨月份（YYYY-MM）；到貨時間優先抓商品目前設定，與訂單卡片上的標籤一致
@@ -9751,13 +9790,17 @@ function _aoRenderCards(){
   // 在「進行中」分頁搜尋時，改搜全部訂單（找已完成／已取消的客人也找得到）
   if(_aoQuery && _aoTab==='active') list=[..._allAdminOrders];
   if(_aoQuery){
-    list=list.filter(o=>
-      (o.customer_name||'').toLowerCase().includes(_aoQuery)||
-      (o.phone||'').includes(_aoQuery)||
-      String(o.id).includes(_aoQuery)||
-      (o.order_code||'').toLowerCase().includes(_aoQuery)||
-      (o.product_name||'').toLowerCase().includes(_aoQuery)
-    );
+    // 支援空格分隔多個關鍵字（全部都要符合），例：「王 2801」「卡比 師大」
+    const _terms = _aoQuery.split(/\s+/).filter(Boolean);
+    list=list.filter(o=>{
+      const hay = _aoSearchText(o);
+      return _terms.every(t=>{
+        if(hay.includes(t)) return true;
+        // 電話：忽略 - 與空格（0912-345-678 也能用 0912345678 搜到）
+        const d = t.replace(/[^0-9]/g,'');
+        return d.length>=3 && d===t.replace(/[-\s]/g,'') && hay.replace(/[-\s]/g,'').includes(d);
+      });
+    });
   }
   // 到貨月份篩選：選項依目前分頁＋搜尋結果自動產生，只算還沒出貨的品項
   {
@@ -10606,10 +10649,45 @@ async function aoMarkStockPaid(id, isPreorder){
 
 // ─── 頑瘋樂自取請款統計 ──────────────────────────────────────
 // 頑瘋樂已請款記錄（存 localStorage，key = orderId）
-function getFwlClaimed(){ return JSON.parse(localStorage.getItem('fwl_claimed')||'[]').map(String); }
-function setFwlClaimed(ids){ localStorage.setItem('fwl_claimed', JSON.stringify(ids)); }
+// 已請款清單存在雲端 _settings/fwl（換電腦也一樣）；本機 localStorage 只當備份
+let _fwlClaimed = null;          // null = 還沒從雲端讀
+function getFwlClaimed(){
+  if(_fwlClaimed) return _fwlClaimed;
+  try{ return JSON.parse(localStorage.getItem('fwl_claimed')||'[]').map(String); }catch(e){ return []; }
+}
+async function _loadFwlClaimed(){
+  const local = (()=>{ try{ return JSON.parse(localStorage.getItem('fwl_claimed')||'[]').map(String); }catch(e){ return []; } })();
+  try{
+    const d = await _db.collection('_settings').doc('fwl').get();
+    const cloud = d.exists ? (d.data().ids||[]).map(String) : [];
+    // 每台電腦只做一次：把舊的本機紀錄合併上去（之後以雲端為準，避免重置後又被舊紀錄加回來）
+    const _migrated = localStorage.getItem('fwl_claimed_migrated') === '1';
+    const merged = _migrated ? cloud : [...new Set([...cloud, ...local])];
+    _fwlClaimed = merged;
+    if(merged.length !== cloud.length){
+      await _db.collection('_settings').doc('fwl').set({ ids: merged, updated_at: new Date().toISOString() });
+    }
+    try{ localStorage.setItem('fwl_claimed', JSON.stringify(merged)); localStorage.setItem('fwl_claimed_migrated','1'); }catch(e){}
+  }catch(e){
+    console.warn('_loadFwlClaimed', e.code||e.message);
+    _fwlClaimed = local;
+    showToast('⚠️ 請款紀錄讀取雲端失敗，暫時顯示這台電腦的紀錄');
+  }
+}
+async function setFwlClaimed(ids){
+  _fwlClaimed = ids.map(String);
+  try{ localStorage.setItem('fwl_claimed', JSON.stringify(_fwlClaimed)); }catch(e){}
+  try{
+    await _db.collection('_settings').doc('fwl').set({ ids: _fwlClaimed, updated_at: new Date().toISOString() });
+    return true;
+  }catch(e){
+    console.error('setFwlClaimed', e);
+    showToast('❌ 請款紀錄存雲端失敗：' + (e.code||e.message||''));
+    return false;
+  }
+}
 
-function markFwlClaimed(){
+async function markFwlClaimed(){
   // 只標記「目前顯示在待請款」的訂單（shipped + 未 claimed）
   const _claimed = getFwlClaimed();
   const pending = _allAdminOrders.filter(o=>{
@@ -10621,7 +10699,7 @@ function markFwlClaimed(){
   });
   if(!pending.length){ showToast('⚠️ 目前沒有待請款訂單'); return; }
   const newIds = [...new Set([..._claimed, ...pending.map(o=>String(o.id))])];
-  setFwlClaimed(newIds);
+  if(!(await setFwlClaimed(newIds))) { renderFwlTab(); return; }
   showToast('✅ 已標記 ' + pending.length + ' 筆為已請款');
   renderFwlTab();
 }
@@ -10639,9 +10717,10 @@ function resetFwlClaimed(){
     +'</div></div>';
   document.body.appendChild(overlay);
   overlay.querySelector('#_fwlResetCancel').onclick  = ()=>overlay.remove();
-  overlay.querySelector('#_fwlResetConfirm').onclick = ()=>{
+  overlay.querySelector('#_fwlResetConfirm').onclick = async ()=>{
     overlay.remove();
     localStorage.removeItem('fwl_claimed');
+    await setFwlClaimed([]);
     showToast('已重置請款記錄');
     renderFwlTab();
   };
@@ -10651,6 +10730,11 @@ function resetFwlClaimed(){
 function renderFwlTab(){
   const wrap = document.getElementById('fwlWrap');
   if(!wrap) return;
+  if(_fwlClaimed === null){
+    wrap.innerHTML='<div style="text-align:center;padding:48px;color:var(--ink3)">讀取請款紀錄中…</div>';
+    _loadFwlClaimed().then(renderFwlTab);
+    return;
+  }
 
   // 篩選：自取地點包含「頑瘋樂」的訂單
   const fwlOrders = _allAdminOrders.filter(o=>{ const s=o.store||''; return s.includes('頑瘋樂')||s.includes('七張-頑瘋樂')||s.includes('七張頑瘋樂')||s.includes('師大-店面')||s.includes('師大'); });
@@ -12039,6 +12123,7 @@ setInterval(()=>{
 (async()=>{
   await _sbReady;
   if(!_sb){ renderAuth(); updBadge(); updateNavFavsBadge(); return; }
+  _loadShopSettings();
   const {data:{session}} = await _sb.auth.getSession();
   if(session?.user){
     const u = session.user;
