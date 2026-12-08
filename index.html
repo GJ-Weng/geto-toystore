@@ -966,6 +966,10 @@ textarea.fi{min-height:64px;resize:vertical}
   #tab3 .ao-topbar .ao-refresh{justify-content:center;height:34px}
   #tab3 .ao-tools summary{justify-content:center}
 }
+.bk-info{font-size:13px;color:var(--ink2);line-height:1.8}
+.bk-warn{color:#b45309;font-weight:700}
+.bk-ok{color:#2e7d32}
+.bk-cnt{font-size:12px;color:var(--ink3)}
 .ao-todo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px}
 .ao-todo-h{font-size:13px;font-weight:700;color:var(--ink);margin-right:4px;white-space:nowrap}
 .ao-todo-c{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border2);border-radius:16px;background:var(--white);font-size:13px;color:var(--ink2);cursor:pointer;white-space:nowrap;font-family:var(--font);transition:border-color .15s,background .15s}
@@ -1096,6 +1100,8 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-more-menu button:hover{background:var(--bg)}
 .aoc-more-menu button.danger{color:#dc2626}
 .aoc-more-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+.cust-flag{background:#fff4e5;color:#b45309;padding:1px 8px;border-radius:8px;font-weight:700;white-space:nowrap;cursor:help}
+.cust-flag.bad{background:#fdecec;color:#dc2626}
 .aoc-refund{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 16px 10px;padding:8px 12px;border-radius:8px;font-size:12.5px}
 .aoc-refund b{font-size:14px}
 .aoc-refund.due{background:#fdecec;color:#b91c1c;border:1px solid #f5c2c2}
@@ -1766,7 +1772,7 @@ textarea.fi{min-height:64px;resize:vertical}
       </div>
     </div>
     <button class="profile-logout-btn" onclick="logout()">登出</button>
-    <div style="text-align:center"><button style="font-size:12px;color:var(--ink3);background:none;border:none;cursor:pointer" onclick="if(confirm('確定刪除帳號？此操作無法復原'))logout()">刪除帳號</button></div>
+    <div style="text-align:center"><button style="font-size:12px;color:var(--ink3);background:none;border:none;cursor:pointer" onclick="deleteAccount()">刪除帳號</button></div>
   </div>
 </div>
 
@@ -1814,6 +1820,7 @@ textarea.fi{min-height:64px;resize:vertical}
         <button type="button" onclick="_toggleAuthPw(this)"
           style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--ink3);font-size:15px;padding:4px">👁</button>
       </div>
+      <div style="text-align:right;margin-top:-6px"><button type="button" onclick="forgotPassword()" style="background:none;border:none;padding:2px 0;font-size:12px;color:var(--ink3);cursor:pointer;text-decoration:underline">忘記密碼？</button></div>
       <div id="authEmailError" style="display:none;font-size:12px;color:#dc2626;margin-top:-4px"></div>
       <button id="authEmailBtn" type="button" onclick="loginWithEmail()"
         style="width:100%;height:44px;background:var(--gold);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:opacity .15s">
@@ -1846,7 +1853,7 @@ textarea.fi{min-height:64px;resize:vertical}
       <button class="atab act" id="t1" onclick="swTab(1)">新增商品</button>
       <button class="atab" id="t2" onclick="swTab(2)">商品列表</button>
       <button class="atab" id="t3" onclick="swTab(3)">訂單管理</button>
-      <button class="atab" id="t4" onclick="swTab(4)">匯款設定</button>
+      <button class="atab" id="t4" onclick="swTab(4)">設定・備份</button>
       <button class="atab" id="t5" onclick="swTab(5)">📦 到貨追蹤</button>
       <button class="atab" id="t6" onclick="swTab(6)">🏪 頑瘋樂</button>
       <button class="atab" id="t7" onclick="swTab(7)">🚚 批次出貨</button>
@@ -1858,7 +1865,7 @@ textarea.fi{min-height:64px;resize:vertical}
     <button class="atab" id="t1m" onclick="swTab(1)">新增商品</button>
     <button class="atab" id="t2m" onclick="swTab(2)">商品列表</button>
     <button class="atab" id="t3m" onclick="swTab(3)">訂單管理</button>
-    <button class="atab" id="t4m" onclick="swTab(4)">匯款設定</button>
+    <button class="atab" id="t4m" onclick="swTab(4)">設定・備份</button>
     <button class="atab" id="t5m" onclick="swTab(5)">📦 到貨追蹤</button>
     <button class="atab" id="t6m" onclick="swTab(6)">🏪 頑瘋樂</button>
     <button class="atab" id="t7m" onclick="swTab(7)">🚚 批次出貨</button>
@@ -1875,7 +1882,7 @@ textarea.fi{min-height:64px;resize:vertical}
     <button class="aside-i" data-tab="7" onclick="swTab(7)"><span class="aside-ic">🚚</span>批次出貨</button>
     <button class="aside-i" data-tab="6" onclick="swTab(6)"><span class="aside-ic">🏪</span>頑瘋樂</button>
     <div class="aside-g">設定</div>
-    <button class="aside-i" data-tab="4" onclick="swTab(4)"><span class="aside-ic">💳</span>匯款設定</button>
+    <button class="aside-i" data-tab="4" onclick="swTab(4)"><span class="aside-ic">⚙️</span>設定・備份</button>
   </nav>
   <div class="apb">
 
@@ -2254,6 +2261,16 @@ textarea.fi{min-height:64px;resize:vertical}
           <button class="fsave" onclick="saveEmailJS()">儲存 EmailJS 設定</button>
           <button class="fcan" onclick="testEmail()">📧 寄測試信</button>
         </div>
+
+        <hr style="margin:24px 0;border:none;border-top:1px solid var(--border)">
+        <div class="ft" style="margin-top:0" id="bkSection">💾 資料備份</div>
+        <div class="bk-info" id="bkInfo">讀取中…</div>
+        <div style="background:var(--bg);border-radius:var(--r);padding:12px 14px;margin:12px 0 14px;font-size:12px;color:var(--ink3);line-height:1.8">
+          把訂單、商品、會員、收藏、購物車、設定全部下載成一個檔案存到你的電腦（不含站內通知）。<br>
+          Firebase 免費方案沒有自動備份，<b style="color:var(--ink2)">建議每週按一次</b>，檔案存到雲端硬碟更安全。超過 7 天沒備份，訂單管理的「今日待辦」會提醒你。<br>
+          需要還原時，用搬家工具的 <code>node restore.mjs 備份檔.json</code>。
+        </div>
+        <div class="fa"><button class="fsave" id="bkBtn" onclick="runBackup()">💾 下載備份檔</button></div>
       </div>
     </div>
 
@@ -6965,6 +6982,87 @@ function _toggleAuthPw(btn){
   btn.textContent = isHidden ? '🙈' : '👁';
 }
 
+// ─── 忘記密碼 ────────────────────────────────────────────────
+async function forgotPassword(){
+  const emailEl = document.getElementById('authEmail');
+  const errEl   = document.getElementById('authEmailError');
+  const email   = (emailEl?.value||'').trim();
+  const show = (msg, ok)=>{ if(errEl){ errEl.textContent=msg; errEl.style.color=ok?'#16a34a':'#dc2626'; errEl.style.display=''; } };
+  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ show('請先在上方輸入註冊時用的電子信箱，再按「忘記密碼？」'); emailEl?.focus(); return; }
+  try{
+    await _sbReady;
+    _auth.languageCode = 'zh-TW';     // 重設信用繁體中文
+    try{ await _auth.sendPasswordResetEmail(email, { url: location.origin + location.pathname }); }
+    catch(e){
+      // 預覽網址不在 Firebase「授權網域」裡時，改用預設（重設完不自動跳回網站）
+      if(/continue-uri|unauthorized/.test(e.code||'')) await _auth.sendPasswordResetEmail(email); else throw e;
+    }
+    show(`📧 如果 ${email} 是用密碼註冊的帳號，重設密碼信已寄出，請到信箱（含垃圾郵件匣）點連結設定新密碼。用 Google 登入的帳號沒有密碼，請直接按 Google 登入。`, true);
+  }catch(e){
+    const c = e.code||'';
+    show(c==='auth/invalid-email' ? '信箱格式不正確'
+       : c==='auth/too-many-requests' ? '寄送次數太多，請稍後再試'
+       : c==='auth/user-not-found' ? '找不到這個信箱的帳號，可能是用 Google 登入，或還沒註冊'
+       : '寄送失敗：' + (e.message||c));
+  }
+}
+
+// ─── 刪除帳號 ────────────────────────────────────────────────
+// 刪除：登入帳號、會員資料、購物車、收藏、追蹤；訂單保留（對帳、售後用）
+async function deleteAccount(){
+  await _sbReady;
+  const u = _auth.currentUser;
+  if(!u){ showToast('請先登入'); return; }
+  if(!confirm('確定要刪除帳號嗎？\n\n會刪除：登入帳號、個人資料、購物車、收藏、追蹤的 IP。\n訂單紀錄會保留，供對帳與售後服務使用。\n\n刪除後無法復原。')) return;
+  // 為了安全，刪除前要重新驗證一次身分
+  try{
+    const isGoogle = u.providerData.some(p=>p.providerId==='google.com');
+    if(isGoogle){
+      await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+    }else{
+      const pw = prompt('為了安全，請輸入您的密碼確認刪除：');
+      if(pw===null) return;
+      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw));
+    }
+  }catch(e){
+    const c=e.code||'';
+    if(c==='auth/popup-closed-by-user' || c==='auth/cancelled-popup-request') return;
+    showToast(c==='auth/wrong-password'||c==='auth/invalid-credential' ? '❌ 密碼錯誤，未刪除帳號'
+            : c==='auth/user-mismatch' ? '❌ 請用同一個 Google 帳號確認'
+            : '❌ 身分確認失敗：'+(e.message||c));
+    return;
+  }
+  showToast('刪除中…');
+  const uid = u.uid, email = u.email||'';
+  try{
+    for(const col of ['carts','favourites','ip_follows']){
+      try{
+        const snap = await _db.collection(col).where('user_id','==',uid).get();
+        await Promise.all(snap.docs.map(d=>d.ref.delete()));
+      }catch(e){ console.warn('deleteAccount '+col, e.code||e.message); }   // 個別失敗不影響刪除帳號
+    }
+    try{ await _db.collection('profiles').doc(uid).delete(); }
+    catch(e){  // 舊版安全規則不允許刪自己的資料 → 改成清空
+      await _db.collection('profiles').doc(uid).set({ id:uid, email, name:'', phone:'', deleted_at:new Date().toISOString() });
+    }
+    await u.delete();
+  }catch(e){
+    console.error('deleteAccount', e);
+    showToast('❌ 刪除失敗：'+(e.code||e.message||'')+'，請聯絡客服');
+    return;
+  }
+  // 清掉這台裝置上的個人資料
+  cart=[]; favs=[]; favIps=[]; orders=[];
+  try{
+    ['tf_c','tf_f','tf_fav_ips','tf_o','tf_claimed_v2_'+uid].forEach(k=>localStorage.removeItem(k));
+    if(email) localStorage.removeItem('tf_prof_'+btoa(email).replace(/=/g,''));
+  }catch(e){}
+  if(typeof _resetUserSyncState==='function') _resetUserSyncState();
+  user=null; persist(); renderAuth(); updBadge(); updateNavFavsBadge();
+  goHome();
+  showToast('✅ 帳號已刪除，謝謝您曾經的支持');
+}
+
 async function loginWithEmail(){
   await _sbReady;
   const emailEl = document.getElementById('authEmail');
@@ -6975,7 +7073,7 @@ async function loginWithEmail(){
   const pw      = pwEl?.value;
 
   // 基本驗證
-  if(errEl) errEl.style.display='none';
+  if(errEl){ errEl.style.display='none'; errEl.style.color='#dc2626'; }
   if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
     if(errEl){ errEl.textContent='請輸入正確的電子信箱格式'; errEl.style.display=''; }
     emailEl?.focus();
@@ -7005,7 +7103,7 @@ async function loginWithEmail(){
 
     // email-already-in-use：signUp 衝突（Firebase）或 Supabase 同類錯誤
     if(errCode==='auth/email-already-in-use' || errMsg.includes('already registered') || errMsg.includes('user already exists')){
-      if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請聯絡客服。'; errEl.style.display=''; }
+      if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請按上方「忘記密碼？」。'; errEl.style.display=''; }
       return;
     }
 
@@ -7035,7 +7133,7 @@ async function loginWithEmail(){
       const _sErrCode = signUpErr.code || '';
       const _sErr = (signUpErr.message||'').toLowerCase();
       if(_sErrCode==='auth/email-already-in-use' || _sErr.includes('already registered') || _sErr.includes('user already exists')){
-        if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請聯絡客服。'; errEl.style.display=''; }
+        if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請按上方「忘記密碼？」。'; errEl.style.display=''; }
       } else {
         if(errEl){ errEl.textContent='註冊失敗：'+signUpErr.message; errEl.style.display=''; }
       }
@@ -7452,6 +7550,8 @@ function swTab(n){
     }
   }
   if(n===3) renderOrderList();
+  if((n===3||n===4) && _bkInfo===null) _loadBackupInfo();
+  if(n===4) _renderBackupInfo();
   if(n===7) renderBatchShip();
   if(n===6){
     // 確保訂單資料已載入
@@ -8701,6 +8801,70 @@ async function arrDoCut(){
   });
   renderArrivalTracker();
   if(_allAdminOrders.length){ _aoRenderStats(); _aoRenderTabs(); _aoRenderCards(); }
+}
+
+// ─── 資料備份 ────────────────────────────────────────────────
+// 管理員瀏覽器直接讀 Firestore 全部資料 → 下載 JSON；上次備份時間記在 _settings/backup（換電腦也看得到）
+const _BK_COLS = ['orders','products','profiles','favourites','ip_follows','carts','_settings','_counters','_meta'];
+let _bkInfo = null;          // null = 還沒讀；{} = 從沒備份過
+async function _loadBackupInfo(){
+  try{ const d = await _db.collection('_settings').doc('backup').get(); _bkInfo = d.exists ? d.data() : {}; }
+  catch(e){ console.warn('_loadBackupInfo', e.code||e.message); _bkInfo = {}; }
+  _renderBackupInfo();
+  if(typeof _aoRenderTodo==='function') _aoRenderTodo();
+}
+function _bkDaysAgo(){
+  if(!_bkInfo || !_bkInfo.last_at) return Infinity;
+  return Math.floor((Date.now() - new Date(_bkInfo.last_at)) / 864e5);
+}
+function _renderBackupInfo(){
+  const el = document.getElementById('bkInfo'); if(!el) return;
+  if(_bkInfo===null){ el.textContent='讀取中…'; return; }
+  if(!_bkInfo.last_at){ el.innerHTML = '<span class="bk-warn">⚠️ 還沒有備份過</span>'; return; }
+  const d = new Date(_bkInfo.last_at), days = _bkDaysAgo();
+  const c = _bkInfo.counts||{};
+  el.innerHTML = `上次備份：<b>${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</b>
+    ${days>=7?`<span class="bk-warn">（${days} 天前，該備份了）</span>`:`<span class="bk-ok">（${days===0?'今天':days+' 天前'}）</span>`}
+    <div class="bk-cnt">訂單 ${c.orders??'-'}・商品 ${c.products??'-'}・會員 ${c.profiles??'-'}${_bkInfo.size?`・檔案 ${_bkInfo.size>=1048576?(_bkInfo.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(_bkInfo.size/1024))+' KB'}`:''}</div>`;
+}
+function _bkPlain(v){
+  // Firestore Timestamp → ISO 字串；其他原樣
+  if(v && typeof v.toDate==='function') return v.toDate().toISOString();
+  if(Array.isArray(v)) return v.map(_bkPlain);
+  if(v && typeof v==='object'){ const o={}; for(const k in v) o[k]=_bkPlain(v[k]); return o; }
+  return v;
+}
+async function runBackup(){
+  const btn = document.getElementById('bkBtn');
+  if(btn){ btn.disabled=true; }
+  const data = {}, counts = {};
+  try{
+    for(const c of _BK_COLS){
+      if(btn) btn.textContent = `備份中…（${c}）`;
+      const snap = await _db.collection(c).get();
+      data[c] = snap.docs.map(d=>({ _id:d.id, ..._bkPlain(d.data()) }));
+      counts[c] = data[c].length;
+    }
+    const now = new Date();
+    const out = JSON.stringify({ format:'geto-backup-v1', project:'getotoy23-8f53f', created_at:now.toISOString(), counts, data });
+    const pad = n=>String(n).padStart(2,'0');
+    const name = `geto-backup-${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+    const blob = new Blob([out], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
+    _bkInfo = { last_at: now.toISOString(), counts, size: blob.size };
+    try{ await _db.collection('_settings').doc('backup').set(_bkInfo); }catch(e){ console.warn('backup info save', e); }
+    _renderBackupInfo();
+    if(typeof _aoRenderTodo==='function') _aoRenderTodo();
+    showToast(`✅ 已下載 ${name}（訂單 ${counts.orders} 筆）`);
+  }catch(e){
+    console.error('runBackup', e);
+    showToast('❌ 備份失敗：' + (e.code||e.message||''));
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='💾 下載備份檔'; }
+  }
 }
 
 function _arrJumpOrders(name){
@@ -10131,7 +10295,10 @@ function _aoRenderTodo(){
   if(!el) return;
   const rows = _AO_TODO.map(t=>({...t, n:_allAdminOrders.filter(t.test).length}));
   const total = rows.reduce((s,r)=>s+r.n,0);
-  el.innerHTML = `<span class="ao-todo-h">📋 今日待辦</span>`
+  // 超過 7 天沒備份 → 提醒（點了直接下載備份）
+  const _bkd = (typeof _bkDaysAgo==='function' && _bkInfo!==null) ? _bkDaysAgo() : 0;
+  const bkChip = _bkd>=7 ? `<button class="ao-todo-c urgent" onclick="if(confirm('現在下載資料備份？'))runBackup()" title="到「設定・備份」也可以備份">💾 ${_bkd===Infinity?'還沒備份過':_bkd+' 天沒備份'}</button>` : '';
+  el.innerHTML = `<span class="ao-todo-h">📋 今日待辦</span>` + bkChip
     + (total===0 && !_aoTodo
         ? `<span class="ao-todo-done">✅ 目前沒有需要處理的訂單</span>`
         : rows.map(r=>`<button class="ao-todo-c ${r.n?r.cls:'zero'}${_aoTodo===r.key?' act':''}" ${r.n||_aoTodo===r.key?`onclick="aoSetTodo('${r.key}')"`:'disabled'} title="${r.label}">${r.icon} ${r.label} <b>${r.n}</b></button>`).join('')
@@ -10321,6 +10488,7 @@ function _aoOrderArrivalMonths(o){
 
 function _aoRenderCards(){
   const ol=document.getElementById('orderList');
+  _aoCustMap = _aoBuildCustStats();
   let list = _aoTab==='all' ? [..._allAdminOrders]
            : _aoTab==='active' ? _allAdminOrders.filter(o=>_AO_ACTIVE.includes(o.status))
            : _allAdminOrders.filter(o=>o.status===_aoTab);
@@ -10448,6 +10616,7 @@ function _aoRenderCards(){
           <span>👤 ${o.customer_name||'—'}</span>
           <span>📱 ${o.phone||'—'}</span>
           <span>📧 ${o.user_email||''}</span>
+          ${_aoCustBadge(o)}
           ${o.payment_code?`<span style="background:#fff4e5;color:#e67300;padding:1px 6px;border-radius:8px;font-weight:700">💳 末碼：${o.payment_code}</span>`:''}
         </div>
         ${(()=>{
@@ -10471,7 +10640,8 @@ function _aoRenderCards(){
           if(isDone){
             return o.status==='cancelled'
               ? `<button class="aoc-btn aoc-b2" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>`
-                + ((o.price||0)>0 && !(o.refund_due>0) ? `<button class="aoc-btn aoc-b2" onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '')
+                + ((o.price||0)>0 && !(o.refund_due>0) && !o.abandoned ? `<button class="aoc-btn aoc-b2" onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '')
+                + (o.abandoned ? `<span class="cust-flag bad" style="align-self:center">🚫 逾期未取貨・訂金不退</span>` : '')
               : '';
           }
           const _isPost = (o.store||'').includes('郵');
@@ -10496,6 +10666,7 @@ function _aoRenderCards(){
             !_oIsPickup && _isPost ? `<button onclick="gen711Script(${o.id})">📦 賣貨便賣場</button><button onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
             !_oIsPickup && !_isPost ? `<button onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
             o.status!=='new' && !(o.refund_due>0) ? `<button onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '',
+            ['paid','partial','pickup_ready'].includes(o.status) ? `<hr><button class="danger" onclick="aoMarkAbandoned(${o.id})">🚫 逾期未取貨（棄單）</button>` : '',
             canCancel ? `<hr><button class="danger" onclick="aoUpdateStatus(${o.id},'cancelled')">取消訂單</button>` : '',
           ].join('');
           return primary + second + (more ? `<details class="aoc-more"><summary>⋯ 更多</summary><div class="aoc-more-menu" onclick="this.closest('details').open=false">${more}</div></details>` : '');
@@ -10514,6 +10685,44 @@ function _aoRenderCards(){
       </div>
     </div>`;
   }).join('');
+}
+
+// ─── 客人紀錄標籤 ─────────────────────────────────────────────
+// 依 Email 統計：取消（不含廠商砍單、有退款的）、逾期未取貨（abandoned）、已完成
+let _aoCustMap = {};
+function _aoBuildCustStats(){
+  const m = {};
+  _allAdminOrders.forEach(o=>{
+    const k = (o.user_email||'').toLowerCase(); if(!k) return;
+    const r = m[k] || (m[k] = {cancel:0, noShow:0, done:0});
+    if(o.abandoned){ r.noShow++; return; }
+    if(o.status==='shipped'){ r.done++; return; }
+    if(o.status!=='cancelled' || o.refund_due>0) return;
+    let it=[]; try{ it=JSON.parse(o.note||'[]'); }catch(e){}
+    if(Array.isArray(it) && it.length && it.every(i=>i.cut)) return;   // 廠商砍單造成的取消不算
+    r.cancel++;
+  });
+  return m;
+}
+function _aoCustBadge(o){
+  const r = _aoCustMap[(o.user_email||'').toLowerCase()];
+  if(!r || (!r.cancel && !r.noShow)) return '';
+  const parts = [r.cancel?`取消 ${r.cancel}`:'', r.noShow?`未取貨 ${r.noShow}`:''].filter(Boolean).join('・');
+  const bad = r.noShow>0 || r.cancel>=2;
+  return `<span class="cust-flag${bad?' bad':''}" title="這位客人的歷史紀錄：取消 ${r.cancel} 次、逾期未取貨 ${r.noShow} 次、完成 ${r.done} 筆（不含廠商砍單）">⚠️ ${parts}</span>`;
+}
+async function aoMarkAbandoned(id){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  if(!confirm(`訂單 ${o.order_code||'#'+id}（${o.customer_name||''}）\n\n客人逾期未取貨／未下單賣貨便，視同棄單：\n・訂單改為「已取消」\n・訂金不退\n・這位客人記一次「未取貨」\n\n確定嗎？`)) return;
+  await _sbReady;
+  const now=new Date().toISOString();
+  const {error}=await _sb.from('orders').update({status:'cancelled', abandoned:true, abandoned_at:now}).eq('id',id);
+  if(error){ showToast('❌ 更新失敗：'+error.message); return; }
+  Object.assign(o,{status:'cancelled', abandoned:true, abandoned_at:now});
+  if(o.user_email) insertNotification(o.user_email,'order_status','❌ 訂單已取消',
+    `您的訂單 ${o.order_code||('#'+id)} 因逾期未取貨，依購物須知視同棄單，訂單已取消，訂金恕不退還。如有疑問請聯繫我們。`, id, null);
+  _aoRenderStats(); _aoRenderTabs(); _aoRenderCards();
+  showToast('已標記逾期未取貨，訂單已取消');
 }
 
 // ─── 退款紀錄 ────────────────────────────────────────────────
@@ -10790,9 +10999,9 @@ async function restoreOrder(id){
 
   // 更新訂單狀態
   await _sbReady;
-  const {error} = await _sb.from('orders').update({status:'paid'}).eq('id',id);
+  const {error} = await _sb.from('orders').update({status:'paid', abandoned:false}).eq('id',id);
   if(error){ showToast('❌ 恢復失敗：'+error.message); return; }
-  o.status = 'paid';
+  o.status = 'paid'; o.abandoned = false;
 
   // 扣除現貨庫存
   for(const it of items){
