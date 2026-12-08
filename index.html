@@ -843,6 +843,16 @@ textarea.fi{min-height:64px;resize:vertical}
 .arr-acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
 .ab.arr-ok{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
 .ab.arr-ok:disabled{opacity:.5;cursor:default}
+.ab.arr-cut{border-color:#f3c4c4;color:#dc2626;background:var(--white)}
+.ab.arr-cut:hover{background:#fdecec}
+.ab.arr-cutgo{background:#dc2626;border-color:#dc2626;color:#fff;font-weight:700}
+.ab.arr-cutgo:disabled{opacity:.5;cursor:default}
+.arrn-tag.muted2{background:#f3f4f6;color:var(--ink3)}
+.cut-vars{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 18px 10px}
+.cut-vl{font-size:12px;color:var(--ink3)}
+.cut-v{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--border2);border-radius:14px;font-size:12px;cursor:pointer;white-space:nowrap}
+.cut-v input{accent-color:#dc2626}
+.cut-v span{color:var(--ink3)}
 .arrn-ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
 .arrn{background:var(--white);border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.18);overflow:hidden}
 .arrn-h{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px}
@@ -882,8 +892,8 @@ textarea.fi{min-height:64px;resize:vertical}
 @media(max-width:768px){
   .arr-row{flex-wrap:wrap;align-items:flex-start}
   .arr-info{flex:1 1 calc(100% - 70px)}
-  .arr-acts{flex-basis:100%;justify-content:stretch}
-  .arr-acts .ab{flex:1}
+  .arr-acts{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .arr-acts .ab{white-space:nowrap;height:36px}
   .arr-segs{width:100%}
   .arr-sel{flex:1;min-width:0}
 }
@@ -1086,6 +1096,17 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-more-menu button:hover{background:var(--bg)}
 .aoc-more-menu button.danger{color:#dc2626}
 .aoc-more-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+.aoc-refund{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 16px 10px;padding:8px 12px;border-radius:8px;font-size:12.5px}
+.aoc-refund b{font-size:14px}
+.aoc-refund.due{background:#fdecec;color:#b91c1c;border:1px solid #f5c2c2}
+.aoc-refund.done{background:#eef7f1;color:#2e7d32;border:1px solid #c6e6cf}
+.aoc-refund.hint{background:#fff4e5;color:#b45309;border:1px dashed #f5c27a}
+.aoc-refund .rf-meta{color:inherit;opacity:.8;font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aoc-refund .rf-b{height:28px;padding:0 12px;border-radius:var(--r);border:1px solid currentColor;background:var(--white);color:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:var(--font)}
+.aoc-refund.due .rf-b:not(.ghost){background:#dc2626;border-color:#dc2626;color:#fff}
+.aoc-refund .rf-b.ghost{font-weight:500;border-color:transparent;background:transparent}
+.aoc-refund.hint .rf-meta{display:none}
+.aoc-refund.hint .rf-b.ghost{margin-left:auto}
 .aoc-money{display:flex;align-items:baseline;gap:14px;font-size:12px;color:var(--ink3);margin-left:auto;white-space:nowrap}
 .aoc-total{font-size:16px;font-weight:700;color:var(--ink)}
 .aoc-btn-pay{border-color:#c3e8ce;background:#eef7f1;color:#2e7d32}
@@ -8352,6 +8373,7 @@ function renderArrivalTracker(){
                  + `<button class="ab abe" onclick="arrSetArrived('${p.id}',false)">↩ 取消到貨</button>`; })()
               : `<button class="ab arr-ok" onclick="arrSetArrived('${p.id}',true)">✅ 已到貨</button>
                  <button class="ab abe" onclick="arrDelay('${p.id}')" title="預計到貨月份往後 1 個月">📅 延後 1 個月</button>`}
+            ${pc.qty?`<button class="ab arr-cut" onclick="arrOpenCut('${p.id}')" title="廠商砍單：把訂單裡的這件商品標成砍單、列出要退的訂金">✕ 砍單</button>`:''}
             <button class="ab abe" onclick="editP('${p.id}')">編輯</button>
           </div>
         </div>`;
@@ -8524,6 +8546,163 @@ async function arrDelay(id){
   showToast(`📅 已改為預計 ${_fmtArrivalMonth(nk)} 到貨（客人看到的也會更新）`);
   renderArrivalTracker();
 }
+// ─── 商品層級：廠商砍單 ───────────────────────────────────────
+// 把所有進行中訂單裡的這件商品（可只選部分規格）標成砍單：不收費；
+// 整張都被砍 → 訂單取消；已付訂金超過剩餘金額 → 列出應退金額
+function _cutVarKey(it){ return (it.variant && it.variant!=='單一規格') ? it.variant : '（單一規格）'; }
+function _cutCalc(o, pid, vars){
+  let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  if(!Array.isArray(items)) items=[];
+  const hit = items.map((it,i)=>({it,i})).filter(({it})=>
+    String(it.product_id||it.id)===String(pid) && !it.cut && it.shipped!==true && vars.has(_cutVarKey(it)));
+  if(!hit.length) return null;
+  const after = items.map((it,i)=>hit.some(h=>h.i===i) ? {...it, cut:true} : it);
+  const tot = after.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
+  const paid = ['paid','partial','pickup_ready'].includes(o.status);
+  const dep = paid ? (o.price||0) : 0;
+  const allCut = after.every(i=>i.cut);
+  return { o, hit, after, allCut, paid, refund: Math.max(0, dep - tot), tot };
+}
+function _cutTargets(pid, vars){
+  return _allAdminOrders.filter(o=>['new','paid','partial','pickup_ready'].includes(o.status))
+    .map(o=>_cutCalc(o,pid,vars)).filter(Boolean)
+    .sort((a,b)=>b.refund-a.refund);
+}
+function arrOpenCut(pid){
+  const p = _prodById(pid); if(!p) return;
+  // 訂單裡實際出現的規格
+  const varCnt = {};
+  _allAdminOrders.filter(o=>['new','paid','partial','pickup_ready'].includes(o.status)).forEach(o=>{
+    _aoPendingItems(o).forEach(it=>{ if(String(it.product_id||it.id)===String(pid)){ const k=_cutVarKey(it); varCnt[k]=(varCnt[k]||0)+(it.qty||1); } });
+  });
+  const vars = Object.keys(varCnt);
+  if(!vars.length){ showToast('沒有需要砍單的訂單'); return; }
+  document.getElementById('arrCutOv')?.remove();
+  const ov = document.createElement('div');
+  ov.id='arrCutOv'; ov.className='arrn-ov';
+  ov._pid = pid;
+  ov.innerHTML = `<div class="arrn">
+    <div class="arrn-h">
+      <div><div class="arrn-t" style="color:#dc2626">✕ 廠商砍單</div><div class="arrn-sub">${p.name}</div></div>
+      <button class="arrn-x" onclick="document.getElementById('arrCutOv').remove()">✕</button>
+    </div>
+    ${vars.length>1 ? `<div class="cut-vars"><span class="cut-vl">砍哪些規格：</span>${vars.map(v=>`<label class="cut-v"><input type="checkbox" class="cut-vcb" value="${v.replace(/"/g,'&quot;')}" checked onchange="_cutRender()"> ${v} <span>×${varCnt[v]}</span></label>`).join('')}</div>` : ''}
+    <div class="arrn-sum" id="cutSum"></div>
+    <div class="arrn-list" id="cutList"></div>
+    <div class="arrn-opt">
+      <div>被砍的商品不收費，客人在「我的訂單」會看到「廠商砍單」。整張訂單都被砍的會改成「已取消」。</div>
+      <div><label class="arrn-mail" style="margin-left:0"><input type="checkbox" id="cutNotif" checked> 發站內通知給客人</label>
+           <label class="arrn-mail"><input type="checkbox" id="cutMail" onchange="_cutRender()"> 也寄 Email</label></div>
+    </div>
+    <div class="arrn-f">
+      <span class="arrn-cnt" id="cutCnt"></span>
+      <button class="ab abe" onclick="document.getElementById('arrCutOv').remove()">取消</button>
+      <button class="ab arr-cutgo" id="cutGo" onclick="arrDoCut()">✕ 確定砍單</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); });
+  _cutRender();
+}
+function _cutSelVars(){
+  const ov=document.getElementById('arrCutOv');
+  const cbs=[...ov.querySelectorAll('.cut-vcb')];
+  if(!cbs.length){ // 只有一種規格
+    const s=new Set(); _allAdminOrders.forEach(o=>_aoPendingItems(o).forEach(it=>{ if(String(it.product_id||it.id)===String(ov._pid)) s.add(_cutVarKey(it)); })); return s;
+  }
+  return new Set(cbs.filter(c=>c.checked).map(c=>c.value));
+}
+function _cutRender(){
+  const ov=document.getElementById('arrCutOv'); if(!ov) return;
+  const keep = new Set([...ov.querySelectorAll('.arrn-cb:not(:checked)')].map(c=>c.dataset.id));  // 保留使用者取消勾選的
+  const list = _cutTargets(ov._pid, _cutSelVars());
+  ov._list = list;
+  document.getElementById('cutList').innerHTML = list.length ? list.map((x,i)=>{
+    const q = x.hit.reduce((s,h)=>s+(h.it.qty||1),0);
+    const vs = [...new Set(x.hit.map(h=>h.it.variant).filter(v=>v&&v!=='單一規格'))].join('、');
+    const res = x.allCut
+      ? (x.refund ? `<span class="arrn-tag warn">整張取消・退 NT$${x.refund.toLocaleString()}</span>` : `<span class="arrn-tag warn">整張取消</span>`)
+      : x.refund ? `<span class="arrn-tag warn">應退 NT$${x.refund.toLocaleString()}</span>`
+      : x.paid ? `<span class="arrn-tag ok">訂金折抵其他商品・免退</span>` : `<span class="arrn-tag muted2">尚未付訂金</span>`;
+    return `<label class="arrn-row">
+      <input type="checkbox" class="arrn-cb" data-i="${i}" data-id="${x.o.id}" ${keep.has(String(x.o.id))?'':'checked'} onchange="_cutCount()">
+      <div class="arrn-info">
+        <div class="arrn-name">${x.o.customer_name||'—'} <span class="arrn-code">${x.o.order_code||'#'+x.o.id}</span></div>
+        <div class="arrn-meta"><span>砍 ×${q}${vs?'・'+vs:''}</span>${res}</div>
+      </div>
+    </label>`;}).join('') : '<div style="text-align:center;padding:28px;color:var(--ink3);font-size:13px">請至少選一個規格</div>';
+  _cutCount();
+}
+function _cutCount(){
+  const ov=document.getElementById('arrCutOv'); if(!ov) return;
+  const sel=[...ov.querySelectorAll('.arrn-cb:checked')].map(c=>ov._list[+c.dataset.i]);
+  const refund = sel.reduce((s,x)=>s+x.refund,0), nR = sel.filter(x=>x.refund).length, nC = sel.filter(x=>x.allCut).length;
+  document.getElementById('cutSum').innerHTML = `影響 <b>${sel.length}</b> 張訂單${nC?`（其中 ${nC} 張整張取消）`:''}・應退訂金合計 <b style="color:#dc2626">NT$${refund.toLocaleString()}</b>（${nR} 位）`;
+  const mail = document.getElementById('cutMail')?.checked;
+  document.getElementById('cutCnt').innerHTML = mail ? `將寄 <b>${sel.filter(x=>x.o.user_email).length}</b> 封 Email` : '';
+  const go=document.getElementById('cutGo'); go.disabled=!sel.length; go.textContent=`✕ 砍單 ${sel.length} 張`;
+}
+async function arrDoCut(){
+  const ov=document.getElementById('arrCutOv'); if(!ov) return;
+  const p=_prodById(ov._pid);
+  const sel=[...ov.querySelectorAll('.arrn-cb:checked')].map(c=>ov._list[+c.dataset.i]);
+  if(!sel.length) return;
+  if(!confirm(`確定把 ${sel.length} 張訂單裡的「${p?.name||''}」標成廠商砍單？`)) return;
+  const notif=document.getElementById('cutNotif').checked, mail=document.getElementById('cutMail').checked;
+  const go=document.getElementById('cutGo'); go.disabled=true;
+  const today=new Date().toISOString().slice(0,10);
+  const done=[]; let fail=0;
+  for(let i=0;i<sel.length;i++){
+    const x=sel[i], o=x.o;
+    go.textContent=`處理中 ${i+1}/${sel.length}…`;
+    try{
+      // 用最新的訂單內容重算一次，避免期間有變動
+      const fresh=_cutCalc(o, ov._pid, new Set(x.hit.map(h=>_cutVarKey(h.it))));
+      if(!fresh) continue;
+      const items=fresh.after.map((it,idx)=>fresh.hit.some(h=>h.i===idx) ? {...it, cut:true, cut_at:today} : it);
+      const prevStatus=o.status;
+      const upd={note:JSON.stringify(items)};
+      if(fresh.allCut) upd.status='cancelled';
+      if(fresh.refund>0 && !o.refunded_at) upd.refund_due=fresh.refund;
+      const {error}=await _sb.from('orders').update(upd).eq('id',o.id);
+      if(error) throw error;
+      Object.assign(o, upd);
+      done.push(fresh);
+      const names=fresh.hit.map(h=>(h.it.product_name||p?.name||'')+(h.it.variant&&h.it.variant!=='單一規格'?'（'+h.it.variant+'）':'')).join('、');
+      const msg = `很抱歉，您訂購的「${names}」因廠商砍單無法到貨，此商品不收費。`
+        + (fresh.allCut ? '訂單已取消。' : '')
+        + (fresh.refund ? `我們會退還訂金 NT$${fresh.refund.toLocaleString()}，請回覆您的退款帳號。` : (fresh.paid && !fresh.allCut ? '已付的訂金會折抵訂單內其他商品的尾款。' : ''));
+      if(notif && o.user_email) await insertNotification(o.user_email,'order_status','😢 商品廠商砍單',msg,o.id,ov._pid);
+      if(mail && o.user_email){
+        await sendStatusEmailCustom(o, msg, '商品廠商砍單通知', [
+          ...fresh.hit.map(h=>({label:(h.it.product_name||'')+(h.it.variant&&h.it.variant!=='單一規格'?'（'+h.it.variant+'）':''), oldVal:'NT$ '+((h.it.price||0)*(h.it.qty||1)).toLocaleString(), newVal:'廠商砍單・不收費'})),
+          ...(fresh.refund?[{label:'應退訂金', oldVal:'—', newVal:'NT$ '+fresh.refund.toLocaleString()}]:[]),
+          ...(fresh.allCut?[{label:'訂單狀態', oldVal:(AO_STATUS[prevStatus]?.label||prevStatus), newVal:'已取消'}]:[]),
+        ]);
+        if(i<sel.length-1) await new Promise(r=>setTimeout(r,1100));
+      }
+    }catch(e){ console.error('arrDoCut', o.id, e); fail++; }
+  }
+  // 結果：應退款清單（可複製）
+  const refunds=done.filter(x=>x.refund);
+  const txt=refunds.map(x=>`${x.o.customer_name||''}　${x.o.order_code||'#'+x.o.id}　${x.o.phone||''}　應退 NT$${x.refund}`).join('\n');
+  ov.querySelector('.arrn').innerHTML=`
+    <div class="arrn-h"><div><div class="arrn-t">✅ 已砍單 ${done.length} 張${fail?`（${fail} 張失敗，看 Console）`:''}</div><div class="arrn-sub">${p?.name||''}</div></div>
+      <button class="arrn-x" onclick="document.getElementById('arrCutOv').remove()">✕</button></div>
+    <div class="arrn-sum">${refunds.length?`已記到訂單的「💸 待退款」・需要退訂金 <b>${refunds.length}</b> 位，合計 <b style="color:#dc2626">NT$${refunds.reduce((s,x)=>s+x.refund,0).toLocaleString()}</b>`:'沒有需要退款的客人（訂金都折抵其他商品）'}</div>
+    ${refunds.length?`<div class="arrn-list">${refunds.map(x=>`<div class="arrn-row" style="cursor:default"><div class="arrn-info"><div class="arrn-name">${x.o.customer_name||'—'} <span class="arrn-code">${x.o.order_code||'#'+x.o.id}・${x.o.phone||''}</span></div></div><b style="color:#dc2626;font-size:14px;white-space:nowrap">NT$${x.refund.toLocaleString()}</b></div>`).join('')}</div>`:''}
+    <div class="arrn-f">
+      ${refunds.length?`<button class="ab abe" id="cutCopy">📋 複製退款清單</button>`:''}
+      <span class="arrn-cnt"></span>
+      <button class="ab arr-ok" onclick="document.getElementById('arrCutOv').remove()">完成</button>
+    </div>`;
+  ov.querySelector('#cutCopy')?.addEventListener('click',()=>{
+    navigator.clipboard?.writeText(txt).then(()=>showToast('📋 已複製退款清單')).catch(()=>showToast('複製失敗'));
+  });
+  renderArrivalTracker();
+  if(_allAdminOrders.length){ _aoRenderStats(); _aoRenderTabs(); _aoRenderCards(); }
+}
+
 function _arrJumpOrders(name){
   _aoTodo = '';
   swTab(3);
@@ -9944,6 +10123,8 @@ const _AO_TODO = [
    test:o=>['paid','partial'].includes(o.status) && _aoPendingItems(o).some(it=>_prodById(it.product_id||it.id)?.arrivedAt)},
   {key:'pickup',  icon:'🏪', label:'待自取', cls:'info',
    test:o=>o.status==='pickup_ready'},
+  {key:'refund',  icon:'💸', label:'待退款', cls:'urgent',
+   test:o=>o.refund_due>0 && !o.refunded_at},
 ];
 function _aoRenderTodo(){
   const el = document.getElementById('aoTodo');
@@ -10107,14 +10288,14 @@ function _getPriorityScore(o){
 // 訂單搜尋用文字：姓名、電話、Email、編號、末五碼、配送、地址、備註、所有品項與規格
 const _aoSearchCache = new WeakMap();
 function _aoSearchText(o){
-  const key = [o.note,o.admin_note,o.payment_code,o.customer_name,o.phone,o.store,o.status].join('\u0001');
+  const key = [o.note,o.admin_note,o.payment_code,o.customer_name,o.phone,o.store,o.status,o.refund_note].join('\u0001');
   const c = _aoSearchCache.get(o);
   if(c && c.key===key) return c.text;
   let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
   if(!Array.isArray(items)) items=[];
   const text = [
     o.customer_name, o.phone, o.user_email, '#'+o.id, o.order_code, o.payment_code,
-    o.store, o.shipping_addr, o.admin_note, o.product_name, o.variant,
+    o.store, o.shipping_addr, o.admin_note, o.refund_note, o.product_name, o.variant,
     ...items.map(i=>(i.product_name||'')+' '+(i.variant||''))
   ].filter(Boolean).join(' ').toLowerCase();
   _aoSearchCache.set(o,{key,text});
@@ -10280,15 +10461,18 @@ function _aoRenderCards(){
           return `<div class="aoc-money">
             ${_dep>0?`<span>訂金 <b style="color:#e67300">NT$${_dep.toLocaleString()}</b></span>`:''}
             ${_dep>0&&_tail>0?`<span>尾款 <b>NT$${_tail.toLocaleString()}</b></span>`:''}
-            ${_tail<0?`<span style="color:#dc2626">應退訂金 <b>NT$${(-_tail).toLocaleString()}</b></span>`:''}
             <span class="aoc-total">NT$${_tot.toLocaleString()}</span>
           </div>`;
         })()}
       </div>
+      ${_aoRefundStrip(o)}
       <div class="aoc-actions">
         ${(()=>{
           if(isDone){
-            return o.status==='cancelled' ? `<button class="aoc-btn aoc-b2" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>` : '';
+            return o.status==='cancelled'
+              ? `<button class="aoc-btn aoc-b2" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>`
+                + ((o.price||0)>0 && !(o.refund_due>0) ? `<button class="aoc-btn aoc-b2" onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '')
+              : '';
           }
           const _isPost = (o.store||'').includes('郵');
           // 主要動作：依訂單狀態只突顯「下一步」
@@ -10296,7 +10480,7 @@ function _aoRenderCards(){
             : _isStockOrder ? `<button class="aoc-btn aoc-b1" onclick="aoMarkStockPaid(${o.id},${_isPreorder})">✓ 確認訂單成立</button>`
             : canPickupReady ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'pickup_ready')">🏪 通知自取</button>`
             : canPickupDone ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 已完成自取</button>`
-            : canShip ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 全部出貨</button>`
+            : canShip ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 完成訂單</button>`
             : '';
           // 次要動作：常用、跟這筆訂單取貨方式有關的
           const second = [
@@ -10311,6 +10495,7 @@ function _aoRenderCards(){
             canPickupReady ? `<button onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成</button>` : '',
             !_oIsPickup && _isPost ? `<button onclick="gen711Script(${o.id})">📦 賣貨便賣場</button><button onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
             !_oIsPickup && !_isPost ? `<button onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
+            o.status!=='new' && !(o.refund_due>0) ? `<button onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '',
             canCancel ? `<hr><button class="danger" onclick="aoUpdateStatus(${o.id},'cancelled')">取消訂單</button>` : '',
           ].join('');
           return primary + second + (more ? `<details class="aoc-more"><summary>⋯ 更多</summary><div class="aoc-more-menu" onclick="this.closest('details').open=false">${more}</div></details>` : '');
@@ -10329,6 +10514,74 @@ function _aoRenderCards(){
       </div>
     </div>`;
   }).join('');
+}
+
+// ─── 退款紀錄 ────────────────────────────────────────────────
+// 訂單欄位：refund_due 應退金額、refunded_at 退款時間、refund_note 備註（帳號末五碼等）
+function _aoCalcRefund(o){
+  // 已付訂金 − 砍單後剩下的商品金額；只算已付過訂金的訂單
+  if(!['paid','partial','pickup_ready','shipped'].includes(o.status)) return 0;
+  let it=[]; try{ it=JSON.parse(o.note||'[]'); }catch(e){}
+  if(!Array.isArray(it)||!it.length) return 0;
+  const tot = it.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
+  return Math.max(0, (o.price||0) - tot);
+}
+function _aoRefundStrip(o){
+  const fmtD = iso=>{ const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; };
+  if(o.refund_due>0){
+    if(o.refunded_at) return `<div class="aoc-refund done">✓ 已退款 <b>NT$${Number(o.refund_due).toLocaleString()}</b>
+      <span class="rf-meta">${fmtD(o.refunded_at)}${o.refund_note?'・'+String(o.refund_note).replace(/</g,'&lt;'):''}</span>
+      <button class="rf-b ghost" onclick="aoUndoRefunded(${o.id})" title="改回待退款">↩</button></div>`;
+    return `<div class="aoc-refund due">💸 待退款 <b>NT$${Number(o.refund_due).toLocaleString()}</b>
+      <span class="rf-meta">${o.refund_note?String(o.refund_note).replace(/</g,'&lt;'):''}</span>
+      <button class="rf-b ghost" onclick="aoEditRefund(${o.id})">✏️ 金額</button>
+      <button class="rf-b" onclick="aoMarkRefunded(${o.id})">✓ 已退款</button></div>`;
+  }
+  const calc = o.refund_due==null ? _aoCalcRefund(o) : 0;   // 記過 0 = 不用退，不再提醒
+  if(calc>0) return `<div class="aoc-refund hint">⚠️ 訂金比剩下的商品多 <b>NT$${calc.toLocaleString()}</b>，還沒記錄退款
+      <button class="rf-b ghost" onclick="aoSaveRefund(${o.id},0)">不用退</button>
+      <button class="rf-b" onclick="aoSaveRefund(${o.id},${calc})">記為待退款</button></div>`;
+  return '';
+}
+async function aoSaveRefund(id, amount, extra){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return false;
+  // 0 = 確認不用退（記成 0，之後就不再提醒）
+  const upd = amount>0 ? {refund_due:amount, refunded_at:null, ...(extra||{})} : {refund_due:0, refunded_at:null, refund_note:null};
+  const {error}=await _sb.from('orders').update(upd).eq('id',id);
+  if(error){ showToast('❌ 儲存失敗：'+error.message); return false; }
+  Object.assign(o, upd);
+  _aoRenderStats(); _aoRenderCards();
+  showToast(amount>0 ? `💸 已記錄待退款 NT$${amount.toLocaleString()}` : '已記錄：這筆不用退款');
+  return true;
+}
+function aoEditRefund(id){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  const def = o.refund_due>0 ? o.refund_due : (_aoCalcRefund(o) || (o.status==='cancelled' ? (o.price||0) : ''));
+  const v = prompt(`訂單 ${o.order_code||'#'+id}（${o.customer_name||''}）應退金額？\n已付訂金 NT$${(o.price||0).toLocaleString()}\n填 0 = 不用退款`, def);
+  if(v===null) return;
+  const n = parseInt(String(v).replace(/[^0-9]/g,''),10)||0;
+  aoSaveRefund(id, n);
+}
+async function aoMarkRefunded(id){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  const note = prompt(`確認已退款 NT$${Number(o.refund_due).toLocaleString()} 給 ${o.customer_name||''}？\n\n可填備註（例如：退到 中信 末五碼12345），沒有就直接按確定`, o.refund_note||'');
+  if(note===null) return;
+  const now=new Date().toISOString();
+  const upd={refunded_at:now, refund_note:note.trim()||null};
+  const {error}=await _sb.from('orders').update(upd).eq('id',id);
+  if(error){ showToast('❌ 儲存失敗：'+error.message); return; }
+  Object.assign(o, upd);
+  if(o.user_email) insertNotification(o.user_email,'order_status','💸 訂金已退款',
+    `您的訂單 ${o.order_code||('#'+id)} 已退款 NT$${Number(o.refund_due).toLocaleString()}，請查收。如有疑問請聯繫我們。`, id, null);
+  _aoRenderStats(); _aoRenderCards();
+  showToast('✅ 已標記退款，並通知客人');
+}
+async function aoUndoRefunded(id){
+  if(!confirm('改回「待退款」？')) return;
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  const {error}=await _sb.from('orders').update({refunded_at:null}).eq('id',id);
+  if(error){ showToast('❌ 儲存失敗：'+error.message); return; }
+  o.refunded_at=null; _aoRenderStats(); _aoRenderCards();
 }
 
 function openAdminNote(id){
@@ -10441,7 +10694,10 @@ async function aoUpdateStatus(id, newStatus, opts){
     const _notifMap = {
       paid:         { title:'✅ 訂金已確認', body:`您的訂單 ${o.order_code||('#'+o.id)} 訂金已收到，訂單正式成立！` },
       partial:      { title:'📦 商品部分出貨', body:`您的訂單 ${o.order_code||('#'+o.id)} 已部分出貨，請注意收件通知。` },
-      shipped:      { title:'🚚 商品已出貨', body:`您的訂單 ${o.order_code||('#'+o.id)} 已完成出貨，感謝您的購買！` },
+      // 按「完成」時客人都已經拿到貨了（自取已取貨、賣貨便已取件）
+      shipped:      (o.store||'').startsWith('自取')
+        ? { title:'🎉 取貨完成', body:`您的訂單 ${o.order_code||('#'+o.id)} 已完成取貨，感謝您的支持，期待下次光臨！` }
+        : { title:'🎉 訂單已完成', body:`您的訂單 ${o.order_code||('#'+o.id)} 已完成，感謝您的購買，期待下次光臨！` },
       pickup_ready: { title:'🏪 商品已到貨可自取', body:`您的訂單 ${o.order_code||('#'+o.id)} 商品已到達自取點，請盡快取貨。` },
       cancelled:    { title:'❌ 訂單已取消', body:`您的訂單 ${o.order_code||('#'+o.id)} 已取消。如有疑問請聯繫客服。` },
     };
@@ -10466,9 +10722,16 @@ async function aoSetItemState(id, idx, state){
   if(state==='shipped'){ it.shipped=true; it.shipped_at=today; }
   await _sbReady;
   const note = JSON.stringify(items);
-  const {error} = await _sb.from('orders').update({note}).eq('id',id);
+  const upd = {note};
+  // 砍單／復原後，已付訂金超過剩下金額 → 自動更新待退款（已退過的不動）
+  if(!o.refunded_at){
+    const due = _aoCalcRefund({...o, note});
+    if(due>0) upd.refund_due = due;
+    else if(o.refund_due>0) upd.refund_due = null;
+  }
+  const {error} = await _sb.from('orders').update(upd).eq('id',id);
   if(error){ showToast('❌ 更新失敗：'+error.message); return; }
-  o.note = note;
+  Object.assign(o, upd);
   _aoRenderStats(); _aoRenderCards();
   showToast(state==='cut'?'✕ 已標記砍單':state==='shipped'?'✓ 已標記出貨':'↩ 已復原');
 
