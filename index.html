@@ -842,6 +842,43 @@ textarea.fi{min-height:64px;resize:vertical}
 .arr-tag.link:hover{background:#e5e7eb}
 .arr-acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
 .ab.arr-ok{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+.ab.arr-ok:disabled{opacity:.5;cursor:default}
+.arrn-ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.arrn{background:var(--white);border-radius:12px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.18);overflow:hidden}
+.arrn-h{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px}
+.arrn-h>div{flex:1;min-width:0}
+.arrn-t{font-size:16px;font-weight:700}
+.arrn-sub{font-size:12px;color:var(--ink3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arrn-x{border:none;background:none;font-size:18px;color:var(--ink3);cursor:pointer;padding:0 4px}
+.arrn-sum{display:flex;align-items:center;gap:10px;padding:0 18px 10px;font-size:13px;color:var(--ink2);border-bottom:1px solid var(--border)}
+.arrn-all{margin-left:auto;font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.arrn-list{overflow-y:auto;padding:6px 10px;flex:1;min-height:80px}
+.arrn-row{display:flex;align-items:flex-start;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}
+.arrn-row:hover{background:var(--bg)}
+.arrn-row input{margin-top:3px;width:16px;height:16px;accent-color:var(--red);flex-shrink:0}
+.arrn-row.done .arrn-name{color:var(--ink3)}
+.arrn-info{flex:1;min-width:0}
+.arrn-name{font-size:13px;font-weight:600}
+.arrn-code{font-size:11px;color:var(--ink3);font-weight:400;margin-left:4px}
+.arrn-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--ink2);margin-top:3px}
+.arrn-tag{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.arrn-tag.pick{background:#fff4e5;color:#b45309}
+.arrn-tag.ship{background:var(--red-light);color:var(--red)}
+.arrn-tag.ok{background:#eef7f1;color:#2e7d32}
+.arrn-tag.warn{background:#fdecec;color:#dc2626}
+.arrn-opt{border-top:1px solid var(--border);background:var(--bg);padding:10px 18px;font-size:12.5px;color:var(--ink2);line-height:1.7;display:flex;flex-direction:column;gap:6px}
+.arrn-mail{display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-weight:600;cursor:pointer;white-space:nowrap}
+.arrn-note{font-size:11.5px;color:var(--ink3)}
+.arrn-f{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--border)}
+.arrn-cnt{flex:1;font-size:12px;color:var(--ink3)}
+.arrn-f .ab{height:36px;padding:0 14px;font-size:13px}
+@media(max-width:768px){
+  .arrn-ov{align-items:flex-end;padding:0}
+  .arrn{max-width:none;border-radius:14px 14px 0 0;max-height:92vh}
+  .arrn-f{flex-wrap:wrap}
+  .arrn-cnt{flex-basis:100%}
+  .arrn-f .ab{flex:1}
+}
 @media(max-width:768px){
   .arr-row{flex-wrap:wrap;align-items:flex-start}
   .arr-info{flex:1 1 calc(100% - 70px)}
@@ -8221,7 +8258,7 @@ function _arrPendingMap(){
   // 商品 id → { orders:Set, qty } ；只算進行中訂單裡還沒出貨、沒被砍單的品項
   const map = {};
   _allAdminOrders.forEach(o=>{
-    if(!['new','paid','partial'].includes(o.status)) return;
+    if(!['new','paid','partial','pickup_ready'].includes(o.status)) return;
     _aoPendingItems(o).forEach(it=>{
       const id = String(it.product_id||it.id||'');
       if(!id) return;
@@ -8311,7 +8348,8 @@ function renderArrivalTracker(){
           </div>
           <div class="arr-acts">
             ${p.arrivedAt
-              ? `<button class="ab abe" onclick="arrSetArrived('${p.id}',false)">↩ 取消到貨</button>`
+              ? (()=>{ const c=_arrNotifiedCount(p.id); return (c.total?`<button class="ab ${c.done<c.total?'arr-ok':'abe'}" onclick="arrOpenNotify('${p.id}')">📣 ${c.done<c.total?`通知客人 ${c.done}/${c.total}`:'已全部通知'}</button>`:'')
+                 + `<button class="ab abe" onclick="arrSetArrived('${p.id}',false)">↩ 取消到貨</button>`; })()
               : `<button class="ab arr-ok" onclick="arrSetArrived('${p.id}',true)">✅ 已到貨</button>
                  <button class="ab abe" onclick="arrDelay('${p.id}')" title="預計到貨月份往後 1 個月">📅 延後 1 個月</button>`}
             <button class="ab abe" onclick="editP('${p.id}')">編輯</button>
@@ -8328,9 +8366,148 @@ async function arrSetArrived(id, on){
   p.arrivedAt = val || '';
   persist();
   const n = _arrPendingMap()[String(p.id)]?.orders.size || 0;
-  showToast(on ? `✅ 已標記到貨${n?`，${n} 張訂單出現在「今日待辦・已到貨待出貨」`:''}` : '已取消到貨標記');
+  showToast(on ? '✅ 已標記到貨' : '已取消到貨標記');
   renderArrivalTracker();
   if(typeof _aoRenderStats==='function' && _allAdminOrders.length){ _aoRenderStats(); _aoRenderCards(); }
+  if(on && n) arrOpenNotify(p.id);
+}
+
+// ─── 到貨通知 ────────────────────────────────────────────────
+// 自取：改成「待自取」並寄原本的自取通知信
+// 賣貨便：發站內通知（免費）；Email 預設不寄，因為之後寄賣貨便連結時就會寄信，省 EmailJS 額度
+function _arrNotifyTargets(pid){
+  pid = String(pid);
+  return _allAdminOrders.filter(o=>['paid','partial','pickup_ready'].includes(o.status)).map(o=>{
+    const pend = _aoPendingItems(o);
+    const mine = pend.filter(it=>String(it.product_id||it.id)===pid);
+    if(!mine.length) return null;
+    const others = pend.filter(it=>String(it.product_id||it.id)!==pid && !_prodById(it.product_id||it.id)?.arrivedAt);
+    // 已經是「待自取」的訂單視同已通知過
+    return { o, mine, others, isPickup:(o.store||'').startsWith('自取'), ready:o.status==='pickup_ready',
+             notified:(o.arrival_notified||{})[pid] || (o.status==='pickup_ready' ? (o.updated_at||'-') : '') };
+  }).filter(Boolean).sort((a,b)=>(a.notified?1:0)-(b.notified?1:0) || (a.isPickup?0:1)-(b.isPickup?0:1));
+}
+function _arrNotifiedCount(pid){
+  const t=_arrNotifyTargets(pid); return {done:t.filter(x=>x.notified).length, total:t.length};
+}
+function arrOpenNotify(pid){
+  const p = _prodById(pid); if(!p) return;
+  const list = _arrNotifyTargets(pid);
+  if(!list.length){ showToast('沒有需要通知的訂單'); return; }
+  document.getElementById('arrNotifyOv')?.remove();
+  const nPick = list.filter(x=>x.isPickup).length, nShip = list.length - nPick;
+  const fmtD = iso=>{ const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; };
+  const ov = document.createElement('div');
+  ov.id = 'arrNotifyOv'; ov.className = 'arrn-ov';
+  ov.innerHTML = `<div class="arrn">
+    <div class="arrn-h">
+      <div><div class="arrn-t">📣 到貨通知</div><div class="arrn-sub">${p.name}</div></div>
+      <button class="arrn-x" onclick="document.getElementById('arrNotifyOv').remove()">✕</button>
+    </div>
+    <div class="arrn-sum">${list.length} 張訂單：🏪 自取 ${nPick}・📦 賣貨便 ${nShip}
+      <label class="arrn-all"><input type="checkbox" onchange="document.querySelectorAll('.arrn-cb').forEach(c=>{c.checked=this.checked});_arrnCount()"> 全選</label></div>
+    <div class="arrn-list">
+      ${list.map((x,i)=>{
+        const def = !x.notified && (!x.isPickup || !x.others.length);
+        const q = x.mine.reduce((s,it)=>s+(it.qty||1),0);
+        const vars = [...new Set(x.mine.map(it=>it.variant).filter(v=>v&&v!=='單一規格'))].join('、');
+        return `<label class="arrn-row${x.notified?' done':''}">
+          <input type="checkbox" class="arrn-cb" data-i="${i}" ${def?'checked':''} onchange="_arrnCount()">
+          <div class="arrn-info">
+            <div class="arrn-name">${x.o.customer_name||'—'} <span class="arrn-code">${x.o.order_code||'#'+x.o.id}</span></div>
+            <div class="arrn-meta">
+              <span class="arrn-tag ${x.isPickup?'pick':'ship'}">${x.isPickup?'🏪 '+(x.o.store||'').replace('自取：',''):'📦 賣貨便'}</span>
+              <span>×${q}${vars?'・'+vars:''}</span>
+              ${x.ready?`<span class="arrn-tag ok">✓ 已是待自取</span>`:x.notified?`<span class="arrn-tag ok">✓ ${fmtD(x.notified)} 已通知</span>`:''}
+              ${x.isPickup&&x.others.length?`<span class="arrn-tag warn">還有 ${x.others.length} 件其他商品沒到</span>`:''}
+            </div>
+          </div>
+        </label>`;}).join('')}
+    </div>
+    <div class="arrn-opt">
+      ${nPick?`<div>🏪 <b>自取</b>：訂單改成「待自取」，並寄自取通知信（地點、3 日內聯絡）</div>`:''}
+      ${nShip?`<div>📦 <b>賣貨便</b>：發站內通知「已到貨，將寄出賣貨便連結」
+        <label class="arrn-mail"><input type="checkbox" id="arrnMail" onchange="_arrnCount()"> 也寄 Email</label>
+        <div class="arrn-note">Email 預設不寄：之後在「批次出貨」寄賣貨便連結時就會寄信，避免重複用掉 EmailJS 每月額度。</div></div>`:''}
+    </div>
+    <div class="arrn-f">
+      <span class="arrn-cnt" id="arrnCnt"></span>
+      <button class="ab abe" onclick="document.getElementById('arrNotifyOv').remove()">稍後再說</button>
+      <button class="ab arr-ok" id="arrnGo" onclick="arrSendNotify('${p.id}')">📣 通知</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); });
+  ov._list = list;
+  _arrnCount();
+}
+function _arrnCount(){
+  const ov = document.getElementById('arrNotifyOv'); if(!ov) return;
+  const sel = [...ov.querySelectorAll('.arrn-cb:checked')].map(c=>ov._list[+c.dataset.i]);
+  const mail = document.getElementById('arrnMail')?.checked;
+  const nMail = sel.filter(x=>(x.isPickup && !x.ready) || (!x.isPickup && mail)).filter(x=>x.o.user_email).length;
+  document.getElementById('arrnCnt').innerHTML = sel.length ? `已選 <b>${sel.length}</b> 張・將寄 <b>${nMail}</b> 封 Email` : '請勾選要通知的訂單';
+  const go = document.getElementById('arrnGo');
+  go.disabled = !sel.length; go.textContent = `📣 通知 ${sel.length} 位客人`;
+}
+async function arrSendNotify(pid){
+  const ov = document.getElementById('arrNotifyOv'); if(!ov) return;
+  const p = _prodById(pid);
+  const sel = [...ov.querySelectorAll('.arrn-cb:checked')].map(c=>ov._list[+c.dataset.i]);
+  const mail = !!document.getElementById('arrnMail')?.checked;
+  const go = document.getElementById('arrnGo');
+  go.disabled = true;
+  const now = new Date().toISOString();
+  let ok=0, fail=0, nShip=0;
+  for(let i=0;i<sel.length;i++){
+    const x = sel[i], o = x.o;
+    go.textContent = `通知中 ${i+1}/${sel.length}…`;
+    try{
+      if(x.isPickup && x.ready){
+        // 已是待自取：只補站內通知，不重複寄信
+        if(o.user_email) await insertNotification(o.user_email, 'order_status', '🏪 商品已到貨可自取',
+          `您訂購的「${p?.name||''}」已到貨，請盡快與我們約自取時間。`, o.id, pid);
+      }else if(x.isPickup){
+        await aoUpdateStatus(o.id, 'pickup_ready', {noConfirm:true});   // 會寄自取通知信＋站內通知
+      }else{
+        nShip++;
+        const names = x.mine.map(it=>(it.product_name||p?.name||'')+(it.variant&&it.variant!=='單一規格'?'（'+it.variant+'）':'')).join('、');
+        if(o.user_email) await insertNotification(o.user_email, 'order_status', '📦 商品已到貨',
+          `您訂購的「${names}」已到貨！我們會盡快寄出賣貨便下單連結到您的 Email，收到後請於 7 日內完成下單。`, o.id, pid);
+        if(mail && o.user_email) await _sendArrivalEmail(o, x.mine);
+      }
+      // 記錄這張訂單的這個商品已通知過（arrival_notified.{商品id} = 時間）
+      await _db.collection('orders').doc(String(o.id)).update({['arrival_notified.'+String(pid)]: now, updated_at: now});
+      o.arrival_notified = {...(o.arrival_notified||{}), [String(pid)]: now};
+      ok++;
+    }catch(e){ console.error('arrSendNotify', o.id, e); fail++; }
+    // EmailJS 有頻率限制，有寄信時每封間隔一下
+    if(i<sel.length-1 && (x.isPickup || mail)) await new Promise(r=>setTimeout(r,1100));
+  }
+  ov.remove();
+  showToast(`✅ 已通知 ${ok} 位客人${fail?`，${fail} 位失敗（看 Console）`:''}${nShip?'・記得到「批次出貨」寄賣貨便連結':''}`);
+  renderArrivalTracker();
+  if(_allAdminOrders.length){ _aoRenderStats(); _aoRenderTabs(); _aoRenderCards(); }
+}
+async function _sendArrivalEmail(o, items){
+  if(emailjsConfig.testMode){ console.log('%c📧 [測試模式] 到貨通知', 'color:#7c3aed;font-weight:700', o.user_email, items); return; }
+  if(!emailjsConfig.publicKey||!emailjsConfig.serviceId||!emailjsConfig.templateId) return;
+  const rows = items.map(it=>`<tr><td style="padding:10px 8px;border-bottom:1px solid #eee;font-size:13px">${it.product_name||''}${it.variant&&it.variant!=='單一規格'?' ('+it.variant+')':''}</td><td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:center;font-size:13px">${it.qty||1}</td></tr>`).join('');
+  emailjs.init({ publicKey: emailjsConfig.publicKey });
+  await emailjs.send(emailjsConfig.serviceId, emailjsConfig.templateId, {
+    to_name:        o.customer_name||'顧客',
+    to_email:       o.user_email,
+    order_num:      o.order_code||String(o.id),
+    subject_status: '商品已到貨',
+    header_title:   '📦 您的商品已到貨！',
+    header_sub:     `${o.customer_name ? o.customer_name+' 您好' : '您好'}，您訂單 ${o.order_code||('#'+o.id)} 的以下商品已經到貨：`,
+    items_html:     `<table style="width:100%;border-collapse:collapse;margin:12px 0"><thead><tr style="background:#f5f5f5"><th style="padding:10px 8px;text-align:left;font-size:12px;color:#666">商品</th><th style="padding:10px 8px;text-align:center;font-size:12px;color:#666">數量</th></tr></thead><tbody>${rows}</tbody></table>`,
+    amount_html:    '',
+    bank_html:      '',
+    reminder_html:  '<div style="background:#e8f0fc;border-radius:8px;padding:12px 14px;margin-top:12px;font-size:13px;color:#1a56c4;line-height:1.8">📦 我們會盡快寄出【專屬賣貨便賣場連結】到這個信箱，收到後請於 <b>7 日內</b>完成下單，逾期視同棄單。</div>',
+    delivery:       o.store||'',
+    phone:          o.phone||'',
+  });
 }
 async function arrDelay(id){
   const p = _prodById(id); if(!p) return;
@@ -10199,10 +10376,10 @@ async function saveAdminNote(clear=false){
   _aoRenderCards();
 }
 
-async function aoUpdateStatus(id, newStatus){
+async function aoUpdateStatus(id, newStatus, opts){
   await _sbReady;
   const si=AO_STATUS[newStatus];
-  if(!confirm(`確定將訂單 #${id} 改為「${si?.label||newStatus}」？`))return;
+  if(!opts?.noConfirm && !confirm(`確定將訂單 #${id} 改為「${si?.label||newStatus}」？`))return;
   const {error}=await _sb.from('orders').update({status:newStatus}).eq('id',id);
   if(error){showToast('❌ 更新失敗：'+error.message);return;}
   const o=_allAdminOrders.find(x=>x.id===id);
