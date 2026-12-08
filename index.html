@@ -813,6 +813,43 @@ textarea.fi{min-height:64px;resize:vertical}
 .oi-arrival{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--red-light);color:var(--red);white-space:nowrap}
 .oi-arrival.shipped{background:#eef7f1;color:#2e7d32}
 .oi-arrival.cut{background:#fdecec;color:#dc2626}
+.oi-arrival.arrived{background:#eef7f1;color:#2e7d32}
+.oi-arrival.late{background:#fff4e5;color:#b45309}
+/* 到貨追蹤 */
+.arr-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.arr-title{font-size:14px;font-weight:700}
+.arr-segs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.arr-seg{height:32px;padding:0 12px;border:1px solid var(--border2);border-radius:16px;background:var(--white);font-size:13px;color:var(--ink2);cursor:pointer;font-family:var(--font);white-space:nowrap}
+.arr-seg:hover{border-color:var(--ink3)}
+.arr-seg.warn b{color:#b45309}
+.arr-seg.act{background:var(--red);border-color:var(--red);color:#fff}
+.arr-seg.act b{color:#fff}
+.arr-sel{height:32px;font-size:13px;border:1px solid var(--border2);border-radius:16px;padding:0 10px;background:var(--white);color:var(--ink2);outline:none;cursor:pointer;font-family:var(--font)}
+.arr-sel.act{border-color:var(--red);color:var(--red)}
+.arr-hint{font-size:12px;color:var(--ink3);margin-bottom:12px}
+.arr-list{display:flex;flex-direction:column;gap:8px}
+.arr-row{display:flex;align-items:center;gap:12px;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.arr-img{width:56px;height:56px;object-fit:cover;border-radius:var(--r);flex-shrink:0;background:var(--bg)}
+.arr-info{flex:1;min-width:0}
+.arr-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arr-meta{font-size:11px;color:var(--ink3);margin:2px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arr-tags{display:flex;gap:6px;flex-wrap:wrap}
+.arr-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--red-light);color:var(--red);border:none;font-family:var(--font);white-space:nowrap}
+.arr-tag.late{background:#fff4e5;color:#b45309}
+.arr-tag.ok{background:#eef7f1;color:#2e7d32}
+.arr-tag.muted{background:#f3f4f6;color:var(--ink3);font-weight:500}
+.arr-tag.link{background:#f3f4f6;color:var(--ink2);cursor:pointer}
+.arr-tag.link:hover{background:#e5e7eb}
+.arr-acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.ab.arr-ok{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+@media(max-width:768px){
+  .arr-row{flex-wrap:wrap;align-items:flex-start}
+  .arr-info{flex:1 1 calc(100% - 70px)}
+  .arr-acts{flex-basis:100%;justify-content:stretch}
+  .arr-acts .ab{flex:1}
+  .arr-segs{width:100%}
+  .arr-sel{flex:1;min-width:0}
+}
 .oci-status:empty{display:none}
 /* 商品說明 */
 .pdesc{margin-top:14px;padding:14px 18px;background:var(--bg);border-radius:8px;border-left:3px solid var(--gold)}
@@ -869,7 +906,7 @@ textarea.fi{min-height:64px;resize:vertical}
 .ao-tools-menu button.danger{color:#dc2626}
 .ao-tools-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
 /* 訂單管理：平板／手機 */
-@media(max-width:1024px){ #tab3{padding:12px 10px} }
+@media(max-width:1024px){ #tab3,#tab5{padding:12px 10px} }
 @media(max-width:768px){
   #tab3 .ao-stats{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;-webkit-overflow-scrolling:touch}
   #tab3 .ao-stats::-webkit-scrollbar{display:none}
@@ -881,6 +918,26 @@ textarea.fi{min-height:64px;resize:vertical}
   #tab3 .ao-topbar .ao-refresh,.ao-topbar .ao-tools{flex:1 1 40%}
   #tab3 .ao-topbar .ao-refresh{justify-content:center;height:34px}
   #tab3 .ao-tools summary{justify-content:center}
+}
+.ao-todo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.ao-todo-h{font-size:13px;font-weight:700;color:var(--ink);margin-right:4px;white-space:nowrap}
+.ao-todo-c{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border2);border-radius:16px;background:var(--white);font-size:13px;color:var(--ink2);cursor:pointer;white-space:nowrap;font-family:var(--font);transition:border-color .15s,background .15s}
+.ao-todo-c:hover{border-color:var(--ink3)}
+.ao-todo-c b{font-size:14px}
+.ao-todo-c.urgent{border-color:#f5c27a;background:#fffaf2}
+.ao-todo-c.urgent b{color:#e67300}
+.ao-todo-c.info b{color:#1a56c4}
+.ao-todo-c.zero{opacity:.45;cursor:default}
+.ao-todo-c.zero:hover{border-color:var(--border2)}
+.ao-todo-c.act{background:var(--red);border-color:var(--red);color:#fff}
+.ao-todo-c.act b{color:#fff}
+.ao-todo-done{font-size:13px;color:#2e7d32}
+.ao-todo-clr{margin-left:auto;font-size:12px;color:var(--ink3);background:none;border:none;cursor:pointer;text-decoration:underline;font-family:var(--font);white-space:nowrap}
+@media(max-width:768px){
+  #tab3 .ao-todo{gap:6px;padding:8px 10px}
+  #tab3 .ao-todo-h{flex-basis:100%;margin:0 0 2px}
+  #tab3 .ao-todo-c{height:30px;padding:0 10px;font-size:12.5px}
+  #tab3 .ao-todo-c.zero{display:none}
 }
 .ao-stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .ao-stat{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:9px 12px;cursor:pointer;transition:border-color .15s;min-width:0}
@@ -2071,6 +2128,8 @@ textarea.fi{min-height:64px;resize:vertical}
 
     <!-- TAB 3: 訂單管理 -->
     <div id="tab3" style="display:none">
+      <!-- 今日待辦：點一下只看那些訂單 -->
+      <div class="ao-todo" id="aoTodo"></div>
       <div class="ao-stats" id="aoStats"></div>
       <!-- 狀態分頁：獨立一列，放不下時左右滑動 -->
       <div class="ao-tabs" id="aoTabs"></div>
@@ -2605,7 +2664,7 @@ function _deadlineCutoff(deadline){
 }
 
 // ── 快取版本號：每次改這裡都會自動清掉舊快取 ─────────────────
-const _CACHE_VERSION = 'v5';   // v5：商品快取加入 createdAt（新上架判斷用）
+const _CACHE_VERSION = 'v6';   // v6：商品快取加入 arrivedAt（實際到貨）
 (function _bustCache(){
   if(localStorage.getItem('tf_p_ver') !== _CACHE_VERSION){
     localStorage.removeItem('tf_p');
@@ -3996,13 +4055,22 @@ function _fmtArrivalMonth(raw){
   const m = String(raw).match(/^(\d{4})[-\/.年](\d{1,2})/);
   return m ? `${m[1]}年${parseInt(m[2],10)}月` : String(raw);   // 非日期格式（例如「年底」）原樣顯示
 }
-function _orderItemArrivalTag(it, o){
+// 到貨月份 → 'YYYY-MM'（格式不對回傳空字串）
+function _arrMonthKey(raw){
+  const m = String(raw||'').match(/^(\d{4})[-\/.年](\d{1,2})/);
+  return m ? `${m[1]}-${String(m[2]).padStart(2,'0')}` : '';
+}
+function _orderItemArrivalTag(it, o, isAdmin){
   if(it && it.cut) return (o && o.status==='cancelled') ? '' : '<span class="oi-arrival cut">✕ 廠商砍單・不收費</span>';
   if(!o || ['cancelled','shipped'].includes(o.status)) return '';
   if(it.shipped === true) return '<span class="oi-arrival shipped">✓ 已出貨</span>';
   const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
+  if(prod?.arrivedAt) return '<span class="oi-arrival arrived">✅ 已到貨</span>';
   const raw = String(prod?.arrival || it.arrival || '').trim();
   if(!raw) return '';
+  // 後台：預計月份已過還沒到 → 提醒延遲（客人那邊照常顯示預計月份）
+  const k = _arrMonthKey(raw);
+  if(isAdmin && k && k < _aoThisMonth()) return `<span class="oi-arrival late">⏳ 原訂 ${_fmtArrivalMonth(raw)}・尚未到貨</span>`;
   return `<span class="oi-arrival">📦 預計 ${_fmtArrivalMonth(raw)} 到貨</span>`;
 }
 
@@ -6418,6 +6486,7 @@ async function syncProductsFromSupabase(){
       status:        p.status         || 'published',
       isNew:         p.is_new         || false,
       createdAt:     p.created_at     || '',
+      arrivedAt:     p.arrived_at     || '',   // 實際到貨日（管理員在「到貨追蹤」按已到貨）
       isR18:         p.is_r18         === true,
       cnt:           p.order_count    || 0,
       stock:         p.stock          || 0,
@@ -6436,7 +6505,7 @@ async function syncProductsFromSupabase(){
         const _minProds = _cacheProds.map(p=>({
           id:p.id, name:p.name, brand:p.brand, price:p.price, deposit:p.deposit,
           type:p.type, deadline:p.deadline, arrival:p.arrival, ip:p.ip, form:p.form,
-          status:p.status, isNew:p.isNew, createdAt:p.createdAt, stockStatus:p.stockStatus, stock:p.stock,
+          status:p.status, isNew:p.isNew, createdAt:p.createdAt, arrivedAt:p.arrivedAt, stockStatus:p.stockStatus, stock:p.stock,
           variants:p.variants, variantPrices:p.variantPrices, variantStocks:p.variantStocks,
           imageUrl:p.imageUrl, imageUrls:p.imageUrls, emoji:p.emoji, cnt:p.cnt, limit:p.limit
         }));
@@ -8145,88 +8214,144 @@ function clearAdminSearch(){
 }
 
 // ─── 到貨追蹤 ────────────────────────────────────────────────
+// 廠商常延期，所以「到了沒」以管理員按的「已到貨」為準，預計月份只當參考
+let _arrView = '';            // 'late' | 'arrived' | 'YYYY-MM'
+let _arrOrdersLoading = false;
+function _arrPendingMap(){
+  // 商品 id → { orders:Set, qty } ；只算進行中訂單裡還沒出貨、沒被砍單的品項
+  const map = {};
+  _allAdminOrders.forEach(o=>{
+    if(!['new','paid','partial'].includes(o.status)) return;
+    _aoPendingItems(o).forEach(it=>{
+      const id = String(it.product_id||it.id||'');
+      if(!id) return;
+      if(!map[id]) map[id] = {orders:new Set(), qty:0};
+      map[id].orders.add(o.id); map[id].qty += (it.qty||1);
+    });
+  });
+  return map;
+}
+function _monthsLate(k){
+  if(!k) return 0;
+  const [y,m] = k.split('-').map(Number); const n = new Date();
+  return (n.getFullYear()-y)*12 + (n.getMonth()+1-m);
+}
 function renderArrivalTracker(){
   const wrap = document.getElementById('arrivalTrackerWrap');
   if(!wrap) return;
-
-  const now = new Date();
-  const thisYear  = now.getFullYear();
-  const thisMonth = now.getMonth()+1;
-  const fmtMonth = (y,m) => `${y}-${String(m).padStart(2,'0')}`;
-  const thisMonthStr = fmtMonth(thisYear, thisMonth);
-
-  // ── 從商品資料抓出所有「有 arrival 且為未來或本月」的月份 ──────────────
-  const monthSet = new Set();
-  products.forEach(p=>{
-    if(!p.arrival) return;
-    // arrival 格式：YYYY-MM 或 YYYY-MM-DD，取前7碼
-    const m = p.arrival.slice(0,7);
-    if(m >= thisMonthStr) monthSet.add(m);  // 只顯示本月及以後
-  });
-
-  // 排序月份
-  const months = [...monthSet].sort();
-
-  // 若沒有任何到貨資料，顯示空狀態
-  if(months.length === 0){
-    wrap.innerHTML = `<div style="text-align:center;padding:64px;color:var(--ink3)">
-      <div style="font-size:36px;margin-bottom:10px">📭</div>
-      <div style="font-size:13px">目前沒有設定到貨月份的商品</div>
-    </div>`;
+  // 需要訂單資料才算得出「有幾位客人在等」；還沒載入就先讀一次
+  if(!_allAdminOrders.length && !_arrOrdersLoading && typeof renderOrderList==='function'){
+    _arrOrdersLoading = true;
+    wrap.innerHTML = '<div style="text-align:center;padding:48px;color:var(--ink3)">讀取訂單中…</div>';
+    renderOrderList().catch(()=>{}).finally(()=>renderArrivalTracker());
     return;
   }
+  const thisM = _aoThisMonth();
+  const pend = _arrPendingMap();
+  const P = id => pend[String(id)] || {orders:new Set(), qty:0};
 
-  // 讀取目前選擇的月份
-  const selEl = document.getElementById('arrivalMonthSel');
-  let selectedMonth = selEl ? selEl.value : '';
-  // 若目前選的月份不在清單裡(例如切換後商品被刪)，fallback 到第一個
-  if(!selectedMonth || !months.includes(selectedMonth)) selectedMonth = months[0];
+  const late    = products.filter(p=>!p.arrivedAt && _arrMonthKey(p.arrival) && _arrMonthKey(p.arrival) < thisM && P(p.id).qty>0);
+  const arrived = products.filter(p=>p.arrivedAt && P(p.id).qty>0);
+  const monthCnt = {};
+  products.forEach(p=>{ const k=_arrMonthKey(p.arrival); if(k && k>=thisM && !p.arrivedAt) monthCnt[k]=(monthCnt[k]||0)+1; });
+  const months = Object.keys(monthCnt).sort();
 
-  // 篩選該月到貨的商品
-  const arrivals = products.filter(p=>{
-    if(!p.arrival) return false;
-    return p.arrival.slice(0,7) === selectedMonth;
-  }).sort((a,b)=>(a.arrival||'').localeCompare(b.arrival||''));
+  if(!_arrView || (_arrView!=='late' && _arrView!=='arrived' && !monthCnt[_arrView])){
+    _arrView = late.length ? 'late' : (months[0] || 'arrived');
+  }
+  let list, hint;
+  if(_arrView==='late'){
+    list = late.sort((a,b)=>_arrMonthKey(a.arrival).localeCompare(_arrMonthKey(b.arrival)));
+    hint = '預計月份已過、還沒按「已到貨」，而且有客人在等';
+  }else if(_arrView==='arrived'){
+    list = arrived.sort((a,b)=>String(b.arrivedAt).localeCompare(String(a.arrivedAt)));
+    hint = '已到貨，但還有訂單沒出貨';
+  }else{
+    list = products.filter(p=>!p.arrivedAt && _arrMonthKey(p.arrival)===_arrView)
+      .sort((a,b)=>P(b.id).qty - P(a.id).qty);
+    hint = `預計 ${_arrView.replace('-','年')}月 到貨`;
+  }
 
-  const monthLabel = selectedMonth.replace('-','年')+'月';
-
+  const seg = (key,label,n,cls='') => `<button class="arr-seg ${cls}${_arrView===key?' act':''}" onclick="_arrView='${key}';renderArrivalTracker()">${label}${n!=null?` <b>${n}</b>`:''}</button>`;
   wrap.innerHTML = `
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
-      <div style="font-size:14px;font-weight:700">📦 到貨追蹤</div>
-      <select id="arrivalMonthSel" style="height:32px;font-size:13px;border:1px solid var(--border2);border-radius:var(--r);padding:4px 10px;background:var(--white);color:var(--ink);outline:none;cursor:pointer;max-width:200px" onchange="renderArrivalTracker()">
-        ${months.map(m=>`<option value="${m}" ${m===selectedMonth?'selected':''}>${m.replace('-','年')}月(${products.filter(p=>p.arrival&&p.arrival.slice(0,7)===m).length}件)</option>`).join('')}
-      </select>
-      <span style="font-size:12px;color:var(--ink3)">${monthLabel}共 <b style="color:var(--ink)">${arrivals.length}</b> 件商品預計到貨</span>
+    <div class="arr-head">
+      <div class="arr-title">📦 到貨追蹤</div>
+      <div class="arr-segs">
+        ${seg('late','⏳ 延遲未到',late.length,late.length?'warn':'')}
+        ${seg('arrived','✅ 已到貨待出',arrived.length)}
+        <select class="arr-sel${/^\d/.test(_arrView)?' act':''}" onchange="_arrView=this.value;renderArrivalTracker()">
+          <option value="" ${/^\d/.test(_arrView)?'':'selected'} disabled>📅 依預計月份…</option>
+          ${months.map(m=>`<option value="${m}" ${m===_arrView?'selected':''}>${m.replace('-','年')}月（${monthCnt[m]} 件）</option>`).join('')}
+        </select>
+      </div>
     </div>
-
-    <div style="display:flex;flex-direction:column;gap:10px">
-      ${arrivals.map(p=>{
+    <div class="arr-hint">${hint}・共 <b>${list.length}</b> 件商品</div>
+    ${!list.length ? `<div style="text-align:center;padding:48px;color:var(--ink3)"><div style="font-size:32px;margin-bottom:8px">${_arrView==='late'?'🎉':'📭'}</div><div style="font-size:13px">${_arrView==='late'?'沒有延遲中的商品':'目前沒有商品'}</div></div>` : ''}
+    <div class="arr-list">
+      ${list.map(p=>{
         const _thumb = p.imageUrl||(Array.isArray(p.imageUrls)&&p.imageUrls[0])||PLACEHOLDER_IMG;
-        const _deadlinePassed = p.deadline && isDeadlinePassed(p.deadline);
-        const _statusColor = _deadlinePassed ? '#2e7d32' : '#1a56c4';
-        const _statusBg    = _deadlinePassed ? '#eef7f1' : '#e8f0fc';
-        const _statusLabel = _deadlinePassed ? '已結單' : '預購中';
+        const k = _arrMonthKey(p.arrival);
+        const lateN = !p.arrivedAt && k && k<thisM ? _monthsLate(k) : 0;
+        const pc = P(p.id);
+        const _arrD = p.arrivedAt ? new Date(p.arrivedAt) : null;
         return `
-        <div class="ai" style="align-items:flex-start;gap:12px">
-          <div class="aim" style="flex-shrink:0;width:56px;height:56px;contain-intrinsic-size:56px 56px">
-            <img src="${_thumb}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:var(--r);content-visibility:auto" onerror="this.src=PLACEHOLDER_IMG">
-          </div>
-          <div style="flex:1;min-width:0;overflow:hidden">
-            <div style="font-size:13px;font-weight:500;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
-            <div style="font-size:11px;color:var(--ink3);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.brand} · NT$${p.price.toLocaleString()} · ${p.type}${p.variants?.length?' · 規格：'+p.variants.join('/'):''}</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <span style="font-size:11px;background:${_statusBg};color:${_statusColor};padding:2px 8px;border-radius:10px;font-weight:600">${_statusLabel}</span>
-              ${p.deadline?`<span style="font-size:11px;color:var(--ink3)">結單：${p.deadline}</span>`:''}
-              <span style="font-size:11px;color:var(--red);font-weight:600">📅 到貨：${p.arrival}</span>
+        <div class="arr-row">
+          <img class="arr-img" src="${_thumb}" loading="lazy" decoding="async" onerror="this.src=PLACEHOLDER_IMG">
+          <div class="arr-info">
+            <div class="arr-name">${p.name}</div>
+            <div class="arr-meta">${p.brand||''}${p.variants?.length?' · 規格：'+p.variants.join('/'):''}</div>
+            <div class="arr-tags">
+              ${p.arrivedAt
+                ? `<span class="arr-tag ok">✅ ${_arrD.getMonth()+1}/${_arrD.getDate()} 已到貨</span>`
+                : `<span class="arr-tag${lateN?' late':''}">📅 預計 ${p.arrival?_fmtArrivalMonth(p.arrival):'未設定'}${lateN?`・晚 ${lateN} 個月`:''}</span>`}
+              ${pc.qty
+                ? `<button class="arr-tag link" onclick="_arrJumpOrders('${String(p.name).replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" title="到訂單管理查看">🧾 ${pc.orders.size} 張訂單・${pc.qty} 件待出 →</button>`
+                : `<span class="arr-tag muted">沒有待出貨訂單</span>`}
             </div>
           </div>
-          <div style="flex-shrink:0">
+          <div class="arr-acts">
+            ${p.arrivedAt
+              ? `<button class="ab abe" onclick="arrSetArrived('${p.id}',false)">↩ 取消到貨</button>`
+              : `<button class="ab arr-ok" onclick="arrSetArrived('${p.id}',true)">✅ 已到貨</button>
+                 <button class="ab abe" onclick="arrDelay('${p.id}')" title="預計到貨月份往後 1 個月">📅 延後 1 個月</button>`}
             <button class="ab abe" onclick="editP('${p.id}')">編輯</button>
           </div>
         </div>`;
       }).join('')}
-    </div>
-  `;
+    </div>`;
+}
+async function arrSetArrived(id, on){
+  const p = _prodById(id); if(!p) return;
+  const val = on ? new Date().toISOString() : null;
+  const {error} = await _sb.from('products').update({arrived_at: val}).eq('id', p.id);
+  if(error){ showToast('❌ 儲存失敗：'+(error.message||'')); return; }
+  p.arrivedAt = val || '';
+  persist();
+  const n = _arrPendingMap()[String(p.id)]?.orders.size || 0;
+  showToast(on ? `✅ 已標記到貨${n?`，${n} 張訂單出現在「今日待辦・已到貨待出貨」`:''}` : '已取消到貨標記');
+  renderArrivalTracker();
+  if(typeof _aoRenderStats==='function' && _allAdminOrders.length){ _aoRenderStats(); _aoRenderCards(); }
+}
+async function arrDelay(id){
+  const p = _prodById(id); if(!p) return;
+  const k = _arrMonthKey(p.arrival);
+  if(!k){ showToast('⚠️ 這個商品沒有設定到貨月份，請按「編輯」設定'); return; }
+  let [y,m] = k.split('-').map(Number);
+  // 已經晚了：從「這個月」往後延；還沒到：從原本月份往後延
+  const base = k < _aoThisMonth() ? _aoThisMonth().split('-').map(Number) : [y,m];
+  [y,m] = base; m += 1; if(m>12){ m=1; y++; }
+  const nk = `${y}-${String(m).padStart(2,'0')}`;
+  const {error} = await _sb.from('products').update({arrival: nk}).eq('id', p.id);
+  if(error){ showToast('❌ 儲存失敗：'+(error.message||'')); return; }
+  p.arrival = nk; persist();
+  showToast(`📅 已改為預計 ${_fmtArrivalMonth(nk)} 到貨（客人看到的也會更新）`);
+  renderArrivalTracker();
+}
+function _arrJumpOrders(name){
+  _aoTodo = '';
+  swTab(3);
+  const inp = document.getElementById('aoSearch');
+  if(inp){ inp.value = name; aoDoSearch(); }
 }
 
 function renderAdminList(){
@@ -9523,6 +9648,7 @@ function _aoRenderStats(){
     <div class="ao-stat money"><div class="ao-stat-l">已收訂金</div><div class="ao-stat-n" style="color:#e67300">NT$${depositAmt.toLocaleString()}</div></div>
     <div class="ao-stat money"><div class="ao-stat-l">待收尾款</div><div class="ao-stat-n" style="color:#1a56c4">NT$${pendingTail.toLocaleString()}</div></div>
     <div class="ao-stat money"><div class="ao-stat-l">完成總收入</div><div class="ao-stat-n" style="color:#2e7d32">NT$${totalRevenue.toLocaleString()}</div></div>`;
+  _aoRenderTodo();
 }
 
 function _aoRenderTabs(){
@@ -9539,7 +9665,7 @@ function _aoRenderTabs(){
     {key:'cancelled',label:'已取消'},
   ];
   document.getElementById('aoTabs').innerHTML=tabs.map(t=>`
-    <button class="ao-tab${_aoTab===t.key?' act':''}" onclick="aoSetTab('${t.key}')">
+    <button class="ao-tab${_aoTab===t.key&&!_aoTodo?' act':''}" onclick="aoSetTab('${t.key}')">
       ${t.label}${counts[t.key]>0?' ('+counts[t.key]+')':''}
     </button>`).join('');
 }
@@ -9603,7 +9729,60 @@ async function clearCancelledOrders(range){
   _aoRenderCards();
 }
 
-function aoSetTab(key){_aoTab=key;_aoRenderTabs();_aoRenderCards();}
+function aoSetTab(key){_aoTab=key;_aoTodo='';_aoRenderTodo();_aoRenderTabs();_aoRenderCards();}
+
+// ─── 今日待辦 ────────────────────────────────────────────────
+let _aoTodo = '';
+// 待付款訂單的付款期限：下單 48 小時，或商品結單時間（較早者）；與自動取消規則一致
+function _aoPayLimit(o){
+  const created = new Date(o.created_at);
+  let limit = new Date(created.getTime() + 48*60*60*1000);
+  let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  if(Array.isArray(items)) items.forEach(it=>{
+    const p = products.find(x=>String(x.id)===String(it.product_id));
+    const d = p ? _deadlineCutoff(p.deadline) : null;
+    if(d && d < limit) limit = d;
+  });
+  return limit;
+}
+function _prodById(id){ return products.find(p=>String(p.id)===String(id)); }
+// 訂單裡還沒出貨、沒被砍單的品項
+function _aoPendingItems(o){
+  let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  return Array.isArray(items) ? items.filter(it=>it && it.shipped!==true && !it.cut) : [];
+}
+function _aoThisMonth(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'); }
+const _AO_TODO = [
+  {key:'pay',     icon:'💳', label:'待核對末五碼', cls:'urgent',
+   test:o=>o.status==='new' && (o.price||0)>0 && !!o.payment_code},
+  {key:'confirm', icon:'📝', label:'待確認（免訂金）', cls:'urgent',
+   test:o=>o.status==='new' && (o.price||0)<=0},
+  {key:'expire',  icon:'⏰', label:'24 小時內逾期', cls:'urgent',
+   test:o=>{
+     if(o.status!=='new' || (o.price||0)<=0 || o.payment_code) return false;
+     const left = _aoPayLimit(o) - Date.now();
+     return left > 0 && left < 24*60*60*1000;
+   }},
+  {key:'ship',    icon:'📦', label:'已到貨・待出貨', cls:'info',
+   test:o=>['paid','partial'].includes(o.status) && _aoPendingItems(o).some(it=>_prodById(it.product_id||it.id)?.arrivedAt)},
+  {key:'pickup',  icon:'🏪', label:'待自取', cls:'info',
+   test:o=>o.status==='pickup_ready'},
+];
+function _aoRenderTodo(){
+  const el = document.getElementById('aoTodo');
+  if(!el) return;
+  const rows = _AO_TODO.map(t=>({...t, n:_allAdminOrders.filter(t.test).length}));
+  const total = rows.reduce((s,r)=>s+r.n,0);
+  el.innerHTML = `<span class="ao-todo-h">📋 今日待辦</span>`
+    + (total===0 && !_aoTodo
+        ? `<span class="ao-todo-done">✅ 目前沒有需要處理的訂單</span>`
+        : rows.map(r=>`<button class="ao-todo-c ${r.n?r.cls:'zero'}${_aoTodo===r.key?' act':''}" ${r.n||_aoTodo===r.key?`onclick="aoSetTodo('${r.key}')"`:'disabled'} title="${r.label}">${r.icon} ${r.label} <b>${r.n}</b></button>`).join('')
+          + (_aoTodo?`<button class="ao-todo-clr" onclick="aoSetTodo('')">✕ 取消篩選</button>`:''));
+}
+function aoSetTodo(key){
+  _aoTodo = (_aoTodo===key) ? '' : key;   // 再點一次＝取消
+  _aoRenderTodo(); _aoRenderTabs(); _aoRenderCards();
+}
 // 點選單外面時，自動收起「⋯ 更多」「⋯ 更多工具」選單
 document.addEventListener('click', e=>{
   document.querySelectorAll('details.ao-tools[open], details.aoc-more[open]').forEach(d=>{ if(!d.contains(e.target)) d.open=false; });
@@ -9789,6 +9968,9 @@ function _aoRenderCards(){
            : _allAdminOrders.filter(o=>o.status===_aoTab);
   // 在「進行中」分頁搜尋時，改搜全部訂單（找已完成／已取消的客人也找得到）
   if(_aoQuery && _aoTab==='active') list=[..._allAdminOrders];
+  // 今日待辦篩選：不管目前分頁，只列符合的訂單
+  const _todoDef = _aoTodo && _AO_TODO.find(t=>t.key===_aoTodo);
+  if(_todoDef) list = _allAdminOrders.filter(_todoDef.test);
   if(_aoQuery){
     // 支援空格分隔多個關鍵字（全部都要符合），例：「王 2801」「卡比 師大」
     const _terms = _aoQuery.split(/\s+/).filter(Boolean);
@@ -9894,7 +10076,7 @@ function _aoRenderCards(){
             <div style="flex:1">
               <div class="aoc-iname">${it.product_name||''}</div>
               ${it.variant?`<div class="aoc-ivar">${it.variant}</div>`:''}
-              ${_orderItemArrivalTag(it, o)}
+              ${_orderItemArrivalTag(it, o, true)}
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
               <div class="aoc-iprice">NT$${((it.price||0)).toLocaleString()} <span style="color:var(--ink3);font-weight:400">×${it.qty||1}</span></div>
