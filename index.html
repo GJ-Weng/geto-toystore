@@ -657,20 +657,26 @@ textarea.fi{min-height:64px;resize:vertical}
 .cart-2col{display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:flex-start}
 .cart-panel{background:var(--white);border:1px solid var(--border);border-radius:10px;overflow:hidden}
 .cart-grp-lbl{padding:12px 18px;background:var(--bg);border-bottom:1px solid var(--border);font-size:13px;font-weight:700;color:var(--red);display:flex;align-items:center;gap:6px}
-.cart-row{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
+.cart-row{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
 .cart-row:last-child{border-bottom:none}
 .cart-cb{width:16px;height:16px;accent-color:var(--red);cursor:pointer;flex-shrink:0}
-.cart-img{width:70px;height:70px;border-radius:var(--r);border:1px solid var(--border);overflow:hidden;flex-shrink:0;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:34px}
+.cart-img{cursor:pointer;width:76px;height:76px;border-radius:var(--r);border:1px solid var(--border);overflow:hidden;flex-shrink:0;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:34px}
 .cart-img img{width:100%;height:100%;object-fit:cover}
 .cart-info{flex:1;min-width:0}
-.cart-iname{font-size:13px;font-weight:500;line-height:1.4;margin-bottom:2px}
+.cart-iname{font-size:13.5px;font-weight:500;line-height:1.45;margin-bottom:2px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cart-iname:hover{color:var(--red)}
+.cart-imeta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12.5px;color:var(--ink2)}
+.cart-idep{font-size:11.5px;color:var(--ink3)}
+.cart-ddl{font-size:11px;font-weight:700;color:#dc2626;background:#fdecec;padding:1px 7px;border-radius:9px}
+.cart-ibot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.cart-isub{font-size:14px;font-weight:700;color:var(--red);white-space:nowrap}
 .cart-ivar{font-size:11px;color:var(--ink3);margin-bottom:4px}
 .cart-iprice{font-size:14px;font-weight:700;color:var(--red)}
 .cart-qty{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .cqb{width:26px;height:26px;border:1px solid var(--border2);border-radius:4px;font-size:15px;cursor:pointer;background:var(--white);color:var(--ink2);display:flex;align-items:center;justify-content:center;transition:all .15s}
 .cqb:hover{border-color:var(--ink)}
 .cqn{min-width:22px;text-align:center;font-size:14px;font-weight:500}
-.cdel{width:26px;height:26px;border:none;border-radius:4px;font-size:16px;cursor:pointer;background:none;color:var(--ink3);display:flex;align-items:center;justify-content:center;transition:color .15s}
+.cdel{flex-shrink:0;margin-top:-2px;width:26px;height:26px;border:none;border-radius:4px;font-size:16px;cursor:pointer;background:none;color:var(--ink3);display:flex;align-items:center;justify-content:center;transition:color .15s}
 .cdel:hover{color:var(--red)}
 .cart-pg-empty{text-align:center;padding:60px 20px;color:var(--ink3)}
 .cart-pg-empty div:first-child{font-size:44px;margin-bottom:10px}
@@ -5763,9 +5769,10 @@ function renderCheckoutPage(){
   // 結帳頁：偵測即將結單的商品並顯示警示
   const _checkoutDeadlines = cart.map(ci=>{
     const p=products.find(x=>String(x.id)===String(ci.id));
-    return p?.type==='預購'&&p?.deadline?p.deadline:null;
-  }).filter(Boolean).sort();
-  const _nearestDdl = _checkoutDeadlines[0]||null;
+    return p?.type==='預購'&&p?.deadline ? _deadlineCutoff(p.deadline) : null;
+  }).filter(Boolean).sort((a,b)=>a-b);
+  const _nearestCut = _checkoutDeadlines[0]||null;
+  const _nearestDdl = _nearestCut ? `${_nearestCut.getMonth()+1}/${_nearestCut.getDate()} ${String(_nearestCut.getHours()).padStart(2,'0')}:${String(_nearestCut.getMinutes()).padStart(2,'0')}` : null;
   // 需要付款才顯示結單警示：「預購 + 有訂金」或「首購（預購總金額50%）」
   const _hasDep = calcFirstBuyerDeposit() > 0 || cart.some(ci=>{
     const p=products.find(x=>String(x.id)===String(ci.id));
@@ -5775,8 +5782,7 @@ function renderCheckoutPage(){
   const _ddlWarnEl = document.getElementById('checkoutDeadlineWarn');
   if(_ddlWarnEl){
     if(_nearestDdl && _hasDep){
-      const _ddlDate = new Date(_nearestDdl+'T23:59:59+08:00');
-      const _hoursLeft = Math.floor((_ddlDate - new Date()) / 3600000);
+      const _hoursLeft = Math.floor((_nearestCut - new Date()) / 3600000);
       if(_hoursLeft <= 72){
         _ddlWarnEl.style.display='';
         // 若顧客已回報匯款末五碼，顯示安撫綠色提示；否則顯示警告
@@ -5815,10 +5821,10 @@ function renderCheckoutPage(){
     const _vPrice = getVariantPrice(p, ci.variant); // 使用規格定價
     const pdep = getProductDeposit(p)*ci.qty;
     return '<div class="cod-item">'
-      +'<div class="cod-iname">'+p.name.slice(0,28)+(p.name.length>28?'…':'')
+      +'<div class="cod-iname">'+p.name
       +(ci.variant&&ci.variant!=='單一規格'?'<span class="cod-ivar">'+ci.variant+'</span>':'')
       +'<span class="cod-ivar"> ×'+ci.qty+'</span>'
-      +(p.arrival?'<div style="font-size:11px;color:var(--ink3);margin-top:2px">📅 預計到貨：'+p.arrival+'</div>':'')
+      +(p.type==='預購'&&p.arrival?'<div style="font-size:11px;color:var(--ink3);margin-top:2px">📅 預計到貨：'+_fmtArrivalMonth(p.arrival)+'</div>':'')
       +'</div>'
       +'<div style="text-align:right;flex-shrink:0">'
       +'<div class="cod-iprice">NT$ '+(_vPrice*ci.qty).toLocaleString()+'</div>'
@@ -5852,7 +5858,7 @@ function renderCheckoutPage(){
   }
   _summaryHtml += '<div class="cod-row"><span>商品合計</span><span>NT$ '+total.toLocaleString()+'</span></div>';
   if(dep>0) _summaryHtml += '<div class="cod-row"><span>'+(_isFirstBuyer?'首購訂金(50%)':'預購訂金')+'</span><span style="color:var(--red);font-weight:700">NT$ '+dep.toLocaleString()+'</span></div>';
-  if(dep>0) _summaryHtml += '<div class="cod-row"><span>尾款(到貨時付)</span><span>NT$ '+tail.toLocaleString()+'</span></div>';
+  if(dep>0) _summaryHtml += '<div class="cod-row"><span>尾款（到貨時付）</span><span>NT$ '+tail.toLocaleString()+'</span></div>';
 
   document.getElementById('checkoutSummaryRows').innerHTML = _summaryHtml;
   document.getElementById('checkoutPayAmt').textContent = dep>0 ? 'NT$ '+dep.toLocaleString() : 'NT$ '+total.toLocaleString();
@@ -6889,26 +6895,38 @@ function renderCartPage(){
   const renderGroup = (items, label) => {
     if(!items.length) return '';
     return `<div class="cart-panel" style="margin-bottom:12px">
-      <div class="cart-grp-lbl">☑ ${label}</div>
+      <div class="cart-grp-lbl">${label}</div>
       ${items.map(ci=>{
         const p=products.find(x=>String(x.id)===String(ci.id)); if(!p) return '';
-        const imgEl = p.imageUrl
-          ? `<img src="${p.imageUrl}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='flex'">${p.emoji}`
-          : p.emoji;
+        const i = cart.indexOf(ci);              // 用位置找（同商品不同規格才不會互相影響）
+        const price = getVariantPrice(p,ci.variant);
+        const dep = p.type==='預購' ? getProductDeposit(p) : 0;
+        // 預購：3 天內截單提醒
+        let ddl='';
+        if(p.type==='預購' && p.deadline){
+          const c=_deadlineCutoff(p.deadline);
+          if(c && c>new Date()){
+            // 跟商品頁一樣用「日期」相差幾天
+            const t=new Date(); t.setHours(0,0,0,0); const d=new Date(c); d.setHours(0,0,0,0);
+            const left=Math.round((d-t)/86400000);
+            if(left<=3) ddl=`<span class="cart-ddl">⏰ ${left<=0?'今天截單':'剩 '+left+' 天截單'}</span>`; }
+        }
         return `<div class="cart-row">
-          <input type="checkbox" class="cart-cb" checked>
-          <div class="cart-img"><img src="${p.imageUrl||PLACEHOLDER_IMG}" alt="" style="width:100%;height:100%;object-fit:cover"></div>
+          <div class="cart-img" onclick="openDetail('${p.id}')"><img src="${p.imageUrl||PLACEHOLDER_IMG}" alt="" loading="lazy"></div>
           <div class="cart-info">
-            <div class="cart-iname" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px">${p.name}</div>
+            <div class="cart-iname" onclick="openDetail('${p.id}')">${p.name}</div>
             ${ci.variant&&ci.variant!=='單一規格'?`<div class="cart-ivar">${ci.variant}</div>`:''}
-            <div class="cart-iprice">NT$ ${getVariantPrice(p,ci.variant).toLocaleString()}</div>
+            <div class="cart-imeta">NT$ ${price.toLocaleString()}${dep>0?`<span class="cart-idep">訂金 NT$ ${dep.toLocaleString()}</span>`:''}${ddl}</div>
+            <div class="cart-ibot">
+              <div class="cart-qty">
+                <button class="cqb" onclick="cartChgAt(${i},-1)" aria-label="減少">−</button>
+                <span class="cqn">${ci.qty}</span>
+                <button class="cqb" onclick="cartChgAt(${i},1)" aria-label="增加">+</button>
+              </div>
+              <div class="cart-isub">NT$ ${(price*ci.qty).toLocaleString()}</div>
+            </div>
           </div>
-          <div class="cart-qty">
-            <button class="cqb" onclick="cartChg(this.dataset.id,-1)" data-id="${ci.id}">−</button>
-            <span class="cqn">${ci.qty}</span>
-            <button class="cqb" onclick="cartChg(this.dataset.id,1)" data-id="${ci.id}">+</button>
-            <button class="cdel" onclick="cartRm(this.dataset.id)" data-id="${ci.id}">🗑</button>
-          </div>
+          <button class="cdel" onclick="cartRmAt(${i})" title="移除">🗑</button>
         </div>`;
       }).join('')}
     </div>`;
@@ -6940,6 +6958,30 @@ function cartChg(id,d){
   if(!it.qty) cart=cart.filter(x=>String(x.id)!==id_str);
   // 只存 cart，不存 products（products 很大，不必每次 +/- 都存）
   try{ localStorage.setItem('tf_c', JSON.stringify(cart)); }catch(e){}
+  updBadge(); renderCartPage();
+}
+// 依購物車位置操作（同一商品有多個規格時，只改那一個規格）
+function cartChgAt(i,d){
+  const it=cart[i]; if(!it) return;
+  if(d>0){
+    const p=products.find(x=>String(x.id)===String(it.id));
+    const maxQty = parseLimit(p?.limit);
+    const varQty = cart.filter(x=>String(x.id)===String(it.id) && (x.variant||'')===(it.variant||'')).reduce((s,x)=>s+x.qty,0);
+    const ordQty = getOrderedQty(it.id, it.variant);
+    if(varQty + ordQty >= maxQty){
+      showToast(`⚠️ ${it.variant?'【'+it.variant+'】':'此商品'} 每人限購 ${p?.limit}`);
+      return;
+    }
+  }
+  it.qty=Math.max(0,it.qty+d);
+  if(!it.qty) cart.splice(i,1);
+  try{ localStorage.setItem('tf_c', JSON.stringify(cart)); }catch(e){}
+  updBadge(); renderCartPage();
+}
+function cartRmAt(i){
+  if(!cart[i]) return;
+  cart.splice(i,1);
+  try{ localStorage.setItem('tf_c',JSON.stringify(cart)); }catch(e){}
   updBadge(); renderCartPage();
 }
 function cartRm(id){ cart=cart.filter(x=>String(x.id)!==String(id)); try{localStorage.setItem('tf_c',JSON.stringify(cart));}catch(e){} updBadge();renderCartPage(); }
@@ -10736,7 +10778,7 @@ function _aoRenderCards(){
           if(isDone){
             return o.status==='cancelled'
               ? `<button class="aoc-btn aoc-b2" onclick="restoreOrder(${o.id})">🔄 恢復訂單</button>`
-                + ((o.price||0)>0 && !(o.refund_due>0) && !o.abandoned ? `<button class="aoc-btn aoc-b2" onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '')
+                + ((o.price||0)>0 && !(o.refund_due>0) && !o.abandoned && _aoDepositPaid(o)!==false ? `<button class="aoc-btn aoc-b2" onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '')
                 + (o.abandoned ? `<span class="cust-flag bad" style="align-self:center">🚫 逾期未取貨・訂金不退</span>` : '')
               : '';
           }
@@ -10822,6 +10864,14 @@ async function aoMarkAbandoned(id){
 
 // ─── 退款紀錄 ────────────────────────────────────────────────
 // 訂單欄位：refund_due 應退金額、refunded_at 退款時間、refund_note 備註（帳號末五碼等）
+// 這張訂單有沒有付過訂金：有付款時間 → 有；這個功能上線前的舊訂單沒有紀錄 → 當作不確定（讓管理員自己判斷）
+const _PAID_TRACK_SINCE = '2026-12-10';
+function _aoDepositPaid(o){
+  if(o.paid_at) return true;
+  if(['paid','partial','pickup_ready','shipped'].includes(o.status)) return (o.price||0)>0;
+  if(o.status==='cancelled') return (o.created_at||'') < _PAID_TRACK_SINCE ? null : false;   // null = 舊訂單，不確定
+  return false;
+}
 function _aoCalcRefund(o){
   // 已付訂金 − 砍單後剩下的商品金額；只算已付過訂金的訂單
   if(!['paid','partial','pickup_ready','shipped'].includes(o.status)) return 0;
@@ -10860,8 +10910,11 @@ async function aoSaveRefund(id, amount, extra){
 }
 function aoEditRefund(id){
   const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
-  const def = o.refund_due>0 ? o.refund_due : (_aoCalcRefund(o) || (o.status==='cancelled' ? (o.price||0) : ''));
-  const v = prompt(`訂單 ${o.order_code||'#'+id}（${o.customer_name||''}）應退金額？\n已付訂金 NT$${(o.price||0).toLocaleString()}\n填 0 = 不用退款`, def);
+  const paid = _aoDepositPaid(o);
+  const def = o.refund_due>0 ? o.refund_due : (_aoCalcRefund(o) || (o.status==='cancelled' && paid ? (o.price||0) : ''));
+  const v = prompt(`訂單 ${o.order_code||'#'+id}（${o.customer_name||''}）應退金額？\n`
+    + (paid===null ? `⚠️ 舊訂單沒有付款紀錄，請先確認客人有付訂金 NT$${(o.price||0).toLocaleString()}\n` : `已付訂金 NT$${(o.price||0).toLocaleString()}\n`)
+    + `填 0 = 不用退款`, def);
   if(v===null) return;
   const n = parseInt(String(v).replace(/[^0-9]/g,''),10)||0;
   aoSaveRefund(id, n);
@@ -10937,9 +10990,13 @@ async function aoUpdateStatus(id, newStatus, opts){
   await _sbReady;
   const si=AO_STATUS[newStatus];
   if(!opts?.noConfirm && !confirm(`確定將訂單 #${id} 改為「${si?.label||newStatus}」？`))return;
-  const {error}=await _sb.from('orders').update({status:newStatus}).eq('id',id);
-  if(error){showToast('❌ 更新失敗：'+error.message);return;}
   const o=_allAdminOrders.find(x=>x.id===id);
+  const _upd={status:newStatus};
+  // 確認收到訂金：記下付款時間（之後取消時才知道要不要退款）
+  if(newStatus==='paid' && o && (o.price||0)>0 && !o.paid_at) _upd.paid_at=new Date().toISOString();
+  const {error}=await _sb.from('orders').update(_upd).eq('id',id);
+  if(error){showToast('❌ 更新失敗：'+error.message);return;}
+  if(o && _upd.paid_at) o.paid_at=_upd.paid_at;
   // 改為取消時：恢復現貨庫存 + 減少 order_count
   if(newStatus==='cancelled' && o){
     let _items=[];
@@ -11564,10 +11621,12 @@ async function aoMarkStockPaid(id, isPreorder){
   await _sbReady;
   const typeLabel = isPreorder ? '預購' : '現貨';
   if(!confirm(`確定將此${typeLabel}訂單設為已成立？`)) return;
-  const {error} = await _sb.from('orders').update({status:'paid'}).eq('id',id);
-  if(error){ showToast('❌ 失敗：'+error.message); return; }
   const o = _allAdminOrders.find(x=>x.id===id);
-  if(o) o.status='paid';
+  const _upd = {status:'paid'};
+  if(o && (o.price||0)>0 && !o.paid_at) _upd.paid_at = new Date().toISOString();
+  const {error} = await _sb.from('orders').update(_upd).eq('id',id);
+  if(error){ showToast('❌ 失敗：'+error.message); return; }
+  if(o){ o.status='paid'; if(_upd.paid_at) o.paid_at=_upd.paid_at; }
   _aoRenderStats(); _aoRenderTabs(); _aoRenderCards();
   showToast('✅ 訂單已成立');
   // 不寄 Email(現貨由賣貨便通知)
