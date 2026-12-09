@@ -88,6 +88,21 @@ input,select,textarea{font-family:var(--font)}
 .sghead.open .ar{transform:rotate(180deg)}
 .ssub{display:none;padding:6px 10px 10px 14px}
 .ssub.open{display:block}
+.fq{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;margin:0 4px 8px 0;border:1px solid var(--border2);border-radius:15px;background:var(--white);color:var(--ink3)}
+.fq input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:12px;color:var(--ink);font-family:var(--font);padding:0}
+.fq:focus-within{border-color:var(--red)}
+@media(max-width:880px){ .fq{height:36px} .fq input{font-size:16px} }   /* iPhone：小於 16px 點了會自動放大畫面 */
+.ssub a .fn{font-size:12px;opacity:1}
+.ssub a b{font-size:10px;font-weight:500;color:var(--ink3)}
+.ssub a.act b{color:var(--red)}
+.fnone{font-size:12px;color:var(--ink3);padding:4px 0;display:inline-block}
+.fmore button{background:none;border:none;padding:6px 0 0;font-size:12px;color:var(--red);cursor:pointer;font-weight:600;font-family:var(--font)}
+#sbFav.zero{background:#eee !important;color:var(--ink3) !important}
+.afbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 14px}
+.aft{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:1px solid #c7d2e4;border-radius:14px;background:var(--red-light);color:var(--red);font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--font)}
+.aft span{font-size:11px;opacity:.7}
+.aft:hover{border-color:var(--red)}
+.aft-clr{background:none;border:none;font-size:12px;color:var(--ink3);text-decoration:underline;cursor:pointer;font-family:var(--font)}
 .ssub a{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;margin:3px 3px 3px 0;font-size:12px;color:var(--ink2);cursor:pointer;transition:all .15s;background:#f3f4f6;border-radius:20px;border:1px solid transparent;font-weight:500}
 .ssub a:hover{background:#e5e7eb;color:var(--ink)}
 .ssub a.act{background:var(--red-light);color:var(--red);border-color:#fca5a5;font-weight:700}
@@ -1526,11 +1541,11 @@ textarea.fi{min-height:64px;resize:vertical}
     <div class="ssub" id="typeSub"><div id="typeList"></div></div>
     <div class="ssep"></div>
     <div class="sghead" id="brandToggle" onclick="toggleGrp('brand')"><div class="sg-left"><span>廠牌</span><span class="sg-cnt" id="sgBrandCnt"></span></div><span class="ar">▾</span></div>
-    <div class="ssub" id="brandSub" style="max-height:200px;overflow-y:auto">
-      <div id="brandList"></div>
+    <div class="ssub" id="brandSub"><div id="brandList"></div></div>
+    <div id="sbOtherWrap" style="display:none">
+      <div class="ssep"></div>
+      <div class="si" onclick="setFilter('未分類',this)"><span>未分類</span><span class="sn" id="sbOther">0</span></div>
     </div>
-    <div class="ssep"></div>
-    <div class="si" onclick="setFilter('未分類',this)"><span>未分類</span><span class="sn" id="sbOther">0</span></div>
     <!-- 管理員限定：已結單 -->
     <div class="ssep" id="sbAdminSep" style="display:none"></div>
     <div class="si" id="sbClosedRow" style="display:none" onclick="setFilter('已結單',this)">
@@ -1554,6 +1569,7 @@ textarea.fi{min-height:64px;resize:vertical}
           <option value="deadline">結單日期</option>
         </select>
       </div>
+      <div class="afbar" id="activeFilters"></div>
       <div class="pgrid" id="productGrid"></div>
       <div class="pag" id="pagination"></div>
     </div>
@@ -4743,11 +4759,18 @@ function updCounts(){
   if(_closedRow) _closedRow.style.display = _admin ? '' : 'none';
   if(_closedSep) _closedSep.style.display  = _admin ? '' : 'none';
   // 動態更新 IP / 商品類型 / 廠牌
-  const _ips    = [...new Set(pub.map(p=>p.ip  ).filter(Boolean))].sort();
-  const _types  = [...new Set(pub.flatMap(p=>(p.form||'').split(',').map(f=>f.trim()).filter(Boolean)))].sort();
-  renderDynamicFilter('ipList',   _ips,   pub);
-  renderDynamicFilter('typeList', _types, pub);
-  renderBrandFilter(pub);
+  // 未分類：有商品才顯示
+  const _ow=document.getElementById('sbOtherWrap'); if(_ow) _ow.style.display = pub.some(p=>!p.ip&&!p.form) ? '' : 'none';
+  // 我的收藏：0 時灰色
+  const _fv=document.getElementById('sbFav'); if(_fv) _fv.classList.toggle('zero', _fv.textContent==='0');
+  const _cnt=(arr)=>{ const m={}; arr.forEach(v=>{ if(v) m[v]=(m[v]||0)+1; }); return m; };
+  const _ipM    = _cnt(pub.map(p=>p.ip));
+  const _typeM  = _cnt(pub.flatMap(p=>[...new Set((p.form||'').split(',').map(f=>f.trim()).filter(Boolean))]));
+  const _brandM = _cnt(pub.map(p=>(p.brand||'').split('/')[0].trim()));
+  const _ips=Object.keys(_ipM), _types=Object.keys(_typeM);
+  _renderFacet('ipList',    _ipM,    'IP');
+  _renderFacet('typeList',  _typeM,  '類型');
+  _renderFacet('brandList', _brandM, '廠牌');
   // 更新 sghead badge
   const sgIp    = document.getElementById('sgIpCnt');
   const sgType  = document.getElementById('sgTypeCnt');
@@ -4756,6 +4779,64 @@ function updCounts(){
   if(sgType)  sgType.textContent  = _types.length  || '';
   const _brands = [...new Set(pub.map(p=>(p.brand||'').split('/')[0].trim()).filter(Boolean))];
   if(sgBrand) sgBrand.textContent = _brands.length || '';
+}
+
+// ─── 側欄分類（IP／類型／廠牌）：依商品數排序、可搜尋、先顯示前 10 個 ─────
+const _FACET_TOP = 10;
+const _facetState = {};   // listId → {q, all}
+function _renderFacet(listId, countMap, label){
+  const el=document.getElementById(listId); if(!el) return;
+  const st=_facetState[listId]||(_facetState[listId]={q:'',all:false});
+  const entries=Object.entries(countMap).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-Hant'));
+  el._entries=entries; el._label=label;
+  if(!el.querySelector('.fq')){
+    el.innerHTML=`<label class="fq"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="搜尋${label}" oninput="_facetSearch('${listId}',this.value)"></label><div class="fchips"></div><div class="fmore"></div>`;
+  }
+  const inp=el.querySelector('.fq input'); if(inp && inp.value!==st.q) inp.value=st.q;
+  _drawFacet(listId);
+}
+function _drawFacet(listId){
+  const el=document.getElementById(listId); if(!el||!el._entries) return;
+  const st=_facetState[listId];
+  const q=st.q.trim().toLowerCase().replace(/\s/g,'');
+  let list=el._entries;
+  if(q) list=list.filter(([n])=>n.toLowerCase().replace(/\s/g,'').includes(q));
+  // 目前選中的項目一定顯示
+  let shown = (st.all||q) ? list : list.slice(0,_FACET_TOP);
+  if(subFilter && !shown.some(([n])=>n===subFilter)){ const hit=list.find(([n])=>n===subFilter); if(hit) shown=[hit,...shown]; }
+  const esc=v=>v.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+  el.querySelector('.fchips').innerHTML = el._entries.length===0 ? '<span class="fnone">(暫無)</span>'
+    : shown.length ? shown.map(([n,c])=>`<a class="${n===subFilter?'act':''}" onclick="${listId==='brandList'?'setBrandFilter':'setSubFilter'}('${esc(n)}')"><span class="fn">${n}</span><b>${c}</b></a>`).join('')
+    : '<span class="fnone">找不到符合的項目</span>';
+  const more=el.querySelector('.fmore');
+  const total=el._entries.length;
+  if(q || total<=_FACET_TOP){ more.innerHTML=''; }
+  else more.innerHTML=`<button type="button" onclick="_facetToggle('${listId}')">${st.all?'收合 ▴':'顯示全部 '+total+' 個 ▾'}</button>`;
+}
+function _facetSearch(listId,v){ (_facetState[listId]||(_facetState[listId]={q:'',all:false})).q=v; _drawFacet(listId); }
+function _facetToggle(listId){ const st=_facetState[listId]; st.all=!st.all; _drawFacet(listId); }
+
+// 商品列表上方：目前的篩選條件，可個別取消
+function _renderActiveFilters(){
+  const el=document.getElementById('activeFilters'); if(!el) return;
+  const tags=[];
+  if(filter && filter!=='全部') tags.push(`<button class="aft" onclick="_clearMainFilter()">${filter==='已結單'?'已結單未下架':filter==='IP開單通知'?'追蹤 IP 開單':filter} <span>✕</span></button>`);
+  if(subFilter){
+    const pub=products.filter(p=>p.status==='published');
+    const kind = pub.some(p=>(p.brand||'').split('/')[0].trim()===subFilter) ? '廠牌'
+               : pub.some(p=>p.ip===subFilter) ? 'IP' : '類型';
+    tags.push(`<button class="aft" onclick="_clearSubFilter()">${kind}：${subFilter} <span>✕</span></button>`);
+  }
+  if(searchQ) tags.push(`<button class="aft" onclick="clearSearch()">搜尋「${searchQ.replace(/</g,'&lt;')}」 <span>✕</span></button>`);
+  el.innerHTML = tags.length ? tags.join('') + (tags.length>1?`<button class="aft-clr" onclick="_clearAllFilters()">全部清除</button>`:'') : '';
+  el.style.display = tags.length ? '' : 'none';
+}
+function _clearMainFilter(){ setFilter('全部', document.querySelector('.sb-inner .si')); }
+function _clearSubFilter(){ subFilter=''; currentPage=1; document.querySelectorAll('.ssub a').forEach(x=>x.classList.remove('act')); renderShop(); }
+function _clearAllFilters(){
+  document.getElementById('searchInput').value=''; searchQ='';
+  const btn=document.getElementById('searchClearBtn'); if(btn) btn.style.display='none';
+  subFilter=''; setFilter('全部', document.querySelector('.sb-inner .si'));
 }
 
 function renderDynamicFilter(listId, items, pubList){
@@ -4825,6 +4906,7 @@ function setBrandFilter(brand){
     if(a.textContent.trim()===brand) a.classList.add('act');
   });
   renderShop();
+  if(window.innerWidth<=880) closeSidebar();   // 手機：選好就收起側欄（跟 IP／類型一致）
 }
 function toggleGrp(g){
   const sub=document.getElementById(g+'Sub');
@@ -4884,6 +4966,7 @@ function renderShop(){
   if(_badge){ const _active = filter!=='全部' || subFilter; _badge.style.display = _active ? 'flex' : 'none'; }
   const list=getVis();
   document.getElementById('rcount').textContent=`共 ${list.length} 件商品`;
+  _renderActiveFilters();
   const grid=document.getElementById('productGrid');
   if(!list.length){
     const _allPub = products.filter(p=>p.status==='published');
