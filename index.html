@@ -5161,13 +5161,7 @@ function _detailKeyInfo(p){
       rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-vw"><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span></span><span class="dk-note">此為日本出貨月份，抵台後需商檢，到貨可能延後 1～2 個月</span></div>`);
     }
     const dep = getProductDeposit(p);
-    const _pr = getPriceRange(p);
-    if(dep>0){
-      const tail = _pr.min===_pr.max ? `，到貨後付尾款 NT$${Math.max(0,_pr.min-dep).toLocaleString()}` : '，到貨後付尾款';
-      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-vw"><span class="dk-v">NT$${dep.toLocaleString()}</span></span><span class="dk-note">${tail.slice(1)}</span></div>`);
-    }else{
-      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-vw"><span class="dk-v">免訂金</span></span><span class="dk-note">到貨後付全額</span></div>`);
-    }
+    rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-vw"><span class="dk-v">${dep>0?'NT$'+dep.toLocaleString():'免訂金'}</span></span></div>`);
   }
   return rows.length ? rows.join('') : '';
 }
