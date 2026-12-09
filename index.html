@@ -2766,7 +2766,7 @@ const PLACEHOLDER_IMG = 'https://res.cloudinary.com/r1gcwk0x/image/upload/f_auto
 function daysLater(n){const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().split('T')[0];}
 
 // ─── DEFAULT DATA ─────────────────────────────────────────
-const DEF_PRODUCTS=[]; // 商品從 Supabase 載入，這裡只是備用空陣列
+const DEF_PRODUCTS=[]; // 商品從資料庫載入，這裡只是備用空陣列
 // ─── STATE ────────────────────────────────────────────────
 // ─── 管理員設定(填入你的 Google 登入 Email)──────────────
 const ADMIN_EMAILS = ['geto.toy23@gmail.com']; // ← 改成你的 email
@@ -2785,7 +2785,7 @@ function isDeadlinePassed(deadline){
   return cutoff ? new Date() > cutoff : false;
 }
 // 解析結單時間，支援：'YYYY-MM-DD'、'YYYY/MM/DD'、'YYYY-MM-DD HH:MM'、
-// ISO 格式 'YYYY-MM-DDTHH:MM:SS(+08:00)'（從 Supabase 搬來的資料可能是這種）、Firestore Timestamp
+// ISO 格式 'YYYY-MM-DDTHH:MM:SS(+08:00)'（舊系統搬來的資料可能是這種）、Firestore Timestamp
 function _deadlineCutoff(deadline){
   if(!deadline) return null;
   if(typeof deadline === 'object' && typeof deadline.toDate === 'function') return deadline.toDate();
@@ -2821,7 +2821,7 @@ function _isCacheFresh(){
 let cart     = JSON.parse(localStorage.getItem('tf_c')||'[]');
 let favs     = JSON.parse(localStorage.getItem('tf_f')||'[]');
 let favIps   = JSON.parse(localStorage.getItem('tf_fav_ips')||'[]');
-let user     = null; // 由 Supabase Auth 管理，不用 localStorage
+let user     = null; // 由 Firebase Auth 管理，不用 localStorage
 let orders   = JSON.parse(localStorage.getItem('tf_o')||'[]');
 
 let filter='全部', subFilter='', editingId=null, selEmoji=EMOJIS[0], searchQ='';
@@ -2831,7 +2831,7 @@ let _currentSpecsConfig=null; // 後台表單目前編輯中的規格維度設�
 let currentPage = 1;          // 目前分頁
 const PAGE_SIZE = 16;          // 每頁顯示商品數
 // 已成立訂單的商品(防止重複下單)
-// 已下單紀錄：{productId: {variant: qty}} — 從 Supabase 即時計算，不存 localStorage
+// 已下單紀錄：{productId: {variant: qty}} — 從訂單即時計算，不存 localStorage
 let orderedQtyMap = {};
 
 function getOrderedQty(productId, variant){
@@ -3050,7 +3050,7 @@ async function loadProfileForUser(email){
   const key = 'tf_prof_' + btoa(email).replace(/=/g,'');
   const cached = JSON.parse(localStorage.getItem(key)||'null');
   if(cached) userProfile = cached;
-  // 再從 Supabase 拉最新資料
+  // 再從資料庫拉最新資料
   try{
     await _sbReady;
     const uid = (await _sb.auth.getUser()).data?.user?.id;
@@ -3090,7 +3090,7 @@ function calcFirstBuyerDeposit(){
 async function saveProfileForUser(email, profile){
   if(!email) return;
   const key = 'tf_prof_' + btoa(email).replace(/=/g,'');
-  // 同時更新 localStorage（快速顯示）和 Supabase（跨裝置同步）
+  // 同時更新 localStorage（快速顯示）和資料庫（跨裝置同步）
   try{ localStorage.setItem(key, JSON.stringify(profile)); }catch(e){}
   try{
     await _sbReady;
@@ -3123,7 +3123,7 @@ async function setTrustedBuyer(email, trusted){
   const prof = JSON.parse(localStorage.getItem(key)||'null') || {name:'',phone:'',trusted:false};
   prof.trusted = trusted;
   localStorage.setItem(key, JSON.stringify(prof));
-  // 更新 Supabase profiles（跨裝置持久）
+  // 更新 profiles（跨裝置持久）
   try{
     await _sbReady;
     // 先試用 email 欄位找
@@ -3133,7 +3133,7 @@ async function setTrustedBuyer(email, trusted){
       await _sb.from('profiles').update({ trusted: trusted, email: email }).eq('id', profByEmail.id);
     } else {
       // email 欄位是空的，嘗試用 upsert 直接寫（需要知道 uid）
-      // 透過 Supabase admin 查不到，改為直接 upsert 一筆只有 email + trusted 的記錄
+      // 查不到這位客人，改為直接 upsert 一筆只有 email + trusted 的記錄
       // 等顧客下次登入時 saveProfileForUser 會用 uid 合併
       const {error} = await _sb.from('profiles').upsert(
         { email: email, trusted: trusted },
@@ -3142,7 +3142,7 @@ async function setTrustedBuyer(email, trusted){
       if(error) console.warn('[trusted] upsert error:', error);
       else console.log('[trusted] upsert by email 成功');
     }
-  }catch(e){ console.warn('setTrustedBuyer Supabase error:', e); }
+  }catch(e){ console.warn('setTrustedBuyer error:', e); }
   showToast(trusted ? '✅ 已標記為信任買家' : '已移除信任標記');
 }
 
@@ -3217,8 +3217,8 @@ async function loadUserDataFromSb(){
   }catch(e){ console.warn('loadUserDataFromSb error:',e); }
 }
 
-// ─── 認領舊資料（Supabase → Firebase 遷移用）────────────────────
-// 舊資料綁在 Supabase 會員 UUID 上，Firebase 登入後 UID 不同。
+// ─── 認領舊資料（舊系統 → Firebase 遷移用）────────────────────
+// 舊資料綁在舊系統的會員 UUID 上，Firebase 登入後 UID 不同。
 // 第一次登入時用 Email 找出舊的 profiles / carts / favourites / ip_follows，改綁到新 UID。
 // 後台用 Email 設定的「信任買家」標記也會一併合併進來。
 // 每個 UID 每台裝置只跑一次（localStorage 旗標）；失敗不設旗標，下次登入自動重試。
@@ -3285,7 +3285,7 @@ async function _claimLegacyData(uid, email){
   }catch(e){ console.warn('[claimLegacy] 認領舊資料失敗，下次登入重試：', e.message); }
 }
 
-// 從 Supabase orders 表即時計算已下單數量
+// 從 orders 即時計算已下單數量
 async function _buildOrderedQtyMapFromSb(){
   if(!user?.email) return;
   try{
@@ -3376,7 +3376,7 @@ window.addEventListener('storage', (e)=>{
   if(e.key === 'tf_p_ts' && !e.newValue){
     // 稍微延遲避免和儲存中的分頁搶資源
     setTimeout(()=>{
-      syncProductsFromSupabase().then(()=>{
+      syncProductsFromDb().then(()=>{
         renderShop();
         // 若後台商品列表開著也同步更新
         const _tab2 = document.getElementById('tab2');
@@ -3613,7 +3613,7 @@ function _lbInitSwipe(){
     // 觸發重整
     _showLoading();
     try{
-      await syncProductsFromSupabase();
+      await syncProductsFromDb();
       renderShop();
     } catch(e){}
     _hide();
@@ -4604,7 +4604,7 @@ async function doCancelOrder(orderId, btn){
       const hasVariantStock = p.variantStocks && Object.keys(p.variantStocks).length > 0;
       const upd = {stock_status:'in_stock'};
       if(hasVariantStock && v && p.variantStocks[v] != null){
-        // 先從 Supabase 拿最新庫存，再加回去，避免記憶體快取問題
+        // 先從資料庫拿最新庫存，再加回去，避免記憶體快取問題
         const {data:_fresh} = await _sb.from('products').select('variant_stocks,stock_status').eq('id',p.id).single();
         const _freshStocks = (_fresh&&_fresh.variant_stocks) ? _fresh.variant_stocks : p.variantStocks;
         _freshStocks[v] = (_freshStocks[v]||0) + restore;
@@ -4612,7 +4612,7 @@ async function doCancelOrder(orderId, btn){
         p.stockStatus = 'in_stock';
         upd.variant_stocks = _freshStocks;
       } else {
-        // 先從 Supabase 拿最新庫存
+        // 先從資料庫拿最新庫存
         const {data:_fresh2} = await _sb.from('products').select('stock,stock_status').eq('id',p.id).single();
         const _freshStock = (_fresh2&&_fresh2.stock!=null) ? _fresh2.stock : p.stock;
         p.stock = (_freshStock||0) + restore;
@@ -4637,13 +4637,13 @@ async function doCancelOrder(orderId, btn){
         _sb.from('products').update({order_count:p.cnt}).eq('id',p.id).then(()=>{});
     });
   }
-  // 取消後從 Supabase 重新計算 orderedQtyMap
+  // 取消後重新計算 orderedQtyMap
   _buildOrderedQtyMapFromSb().catch(()=>{});
   closeOrderDetail();
   showToast('已取消訂單');
-  // 清除商品快取，強制重新從 Supabase 拉最新 order_count
+  // 清除商品快取，強制重新拉最新 order_count
   try{ localStorage.removeItem('tf_p'); localStorage.removeItem('tf_p_ts'); }catch(e){}
-  syncProductsFromSupabase().then(()=>renderShop());
+  syncProductsFromDb().then(()=>renderShop());
   loadOrders();
 }
 
@@ -5021,7 +5021,7 @@ function gotoPage(n){
 
 // ─── DETAIL PAGE ─────────────────────────────────────────
 function openDetail(id){
-  // Supabase 回傳數字 ID，統一轉字串比較
+  // 資料庫回傳數字 ID，統一轉字串比較
   const sid = String(id);
   const p=products.find(x=>String(x.id)===sid);
   if(!p) return;
@@ -5681,7 +5681,7 @@ function goCheckout(){
     return;
   }
   // 若 user 已登入但 orderedQtyMap 和 allOrdersCache 都是空的，
-  // 先從 Supabase 同步一次確保首購判斷正確
+  // 先同步一次訂單確保首購判斷正確
   if(user && Object.keys(orderedQtyMap).length===0 && !allOrdersCache.length){
     _sb.from('orders').select('id,note,status').eq('user_email',user.email).neq('status','cancelled')
       .then(({data})=>{
@@ -5978,7 +5978,7 @@ async function submitCheckoutOrder(){
     if(p.type==='現貨') p.cnt=(p.cnt||0)+ci.qty; // 現貨：加件數
     else p.cnt=(p.cnt||0)+1; // 預購：加人次（同訂單只+1）
   });
-  // 更新 Supabase 的 order_count
+  // 更新商品的 order_count
   [...new Set(cart_snapshot.map(ci=>ci.id))].forEach(pid=>{
     const p=products.find(x=>String(x.id)===String(pid));
     if(p&&p.id&&!String(p.id).startsWith('p'))
@@ -6016,7 +6016,7 @@ async function submitCheckoutOrder(){
     await _sb.from('products').update(upd).eq('id',id);
   });
 
-  // 下單成功後從 Supabase 重新計算 orderedQtyMap（確保準確，不用手動累加）
+  // 下單成功後重新計算 orderedQtyMap（確保準確，不用手動累加）
   _buildOrderedQtyMapFromSb().catch(()=>{});
   cart=[];
 
@@ -6228,9 +6228,9 @@ function showConfirmPage({stockOrderNum='', preOrderNum='', stockDep=0, preDep=0
 function openOrderModal(){ goCheckout(); }
 function closeOrderModal(){}
 
-// ─── FIREBASE + SUPABASE-COMPATIBLE ADAPTER ──────────────────
-// 以 Firebase Firestore + Auth 取代 Supabase，對外保持 _sb.from() / _sb.auth / _sb.storage 介面完全相容
-// 新圖片用 Cloudinary 上傳；舊 Supabase Storage 圖片 URL 保持原樣繼續引用
+// ─── FIREBASE 資料存取層（_sb）──────────────────────────────
+// Firebase Firestore + Auth；程式各處透過 _sb.from() / _sb.auth / _sb.storage 存取
+// 圖片全部在 Cloudinary（舊圖在 supabase/product-images 資料夾，那只是資料夾名稱）
 const _firebaseConfig = {
   apiKey: "AIzaSyAqAfqXtVMH11FjerttpBvfqh8lIjAwFBs",
   authDomain: "getotoy23-8f53f.firebaseapp.com",
@@ -6265,7 +6265,7 @@ async function _uploadToCloudinary(blob, fileName){
   return json.secure_url.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_1200,c_limit/');
 }
 
-// ── 自動遞增整數 ID（相容 Supabase serial primary key）────────
+// ── 自動遞增整數 ID（訂單／商品編號）────────
 async function _nextId(col){
   const ref = _db.collection('_counters').doc(col);
   return _db.runTransaction(async tx => {
@@ -6288,7 +6288,7 @@ function _bumpProductsVersion(){
     });
 }
 
-// ── Supabase-相容 Query Builder ──────────────────────────────
+// ── Query Builder（_sb.from().select().eq()… 寫法）──────────────────────────────
 class FbQB {
   constructor(col){
     this._col=col; this._w=[]; this._oCol=null; this._oAsc=false;
@@ -6592,7 +6592,7 @@ const _sb = {
           }catch(e){ return {data:null,error:{message:e.message}}; }
         },
         async remove(files){
-          // Cloudinary 刪圖需 signed API（後台刪除），此處跳過（Supabase 舊圖片保持原樣）
+          // Cloudinary 刪圖需 signed API（後台刪除），此處跳過
           console.warn('[FB] storage.remove 跳過 — Cloudinary 圖片由後台管理');
           return {data:null,error:null};
         }
@@ -6603,8 +6603,8 @@ const _sb = {
 
 const _sbReady = Promise.resolve(_sb);
 
-// ─── 從 Supabase 同步商品 ─────────────────────────────────
-async function syncProductsFromSupabase(){
+// ─── 從資料庫同步商品 ─────────────────────────────────
+async function syncProductsFromDb(){
   try {
     await _sbReady;
     // 先只讀 1 筆版本號：版本沒變且本機有快取 → 沿用快取，省下整批商品讀取
@@ -6624,14 +6624,14 @@ async function syncProductsFromSupabase(){
         return;
       }
     }catch(e){ console.warn('[productsVersion] 讀取失敗，改為完整載入：', e.message); }
-    // 直接解構 {data,error}，避免 Promise.race + Supabase builder 不相容問題
+    // 直接解構 {data,error}
     // 只拉商品列表所需欄位（排除 description 這種大欄位），加速首頁載入
     const LISTING_COLS = 'id,name,brand,price,deposit,limit_qty,type,deadline,arrival,ip,form,variants,specs,emoji,image_url,variant_prices,variant_stocks,status,is_new,is_r18,order_count,stock,stock_status,created_at';
     const { data, error } = await _sb
       .from('products')
       .select(LISTING_COLS)
       .order('created_at', { ascending: false })
-      .range(0, 2999); // Supabase 預設最多回傳 1000 筆，加 range 突破限制（支援最多 3000 件商品）
+      .range(0, 2999); // 最多讀 3000 件商品
 
     if(error){
       console.warn('商品讀取失敗:', error.message || error);
@@ -6646,7 +6646,7 @@ async function syncProductsFromSupabase(){
       return;
     }
 
-    // 轉換欄位格式 (Supabase snake_case → JS camelCase)
+    // 轉換欄位格式 (資料庫 snake_case → JS camelCase)
     products = data.map(p => ({
       id:           p.id,
       name:         p.name         || '',
@@ -6732,8 +6732,8 @@ function _restoreHashPage(){
   else if(_h==='#profile' && user){ renderProfile(); showView('profileView',false); }
 }
 
-// 儲存商品到 Supabase
-async function saveProductToSupabase(productData, existingId){
+// 儲存商品到資料庫
+async function saveProductToDb(productData, existingId){
   await _sbReady;
   const record = {
     name:           productData.name,
@@ -6771,7 +6771,7 @@ async function saveProductToSupabase(productData, existingId){
   }
 }
 
-async function deleteProductFromSupabase(id){
+async function deleteProductFromDb(id){
   await _sbReady;
   if(!id || String(id).startsWith('p')) return;
   // 刪 DB 記錄（Cloudinary 圖片需用 Secret 刪除，網頁不放 Secret；請定期用 images.mjs 清理）
@@ -6995,7 +6995,7 @@ function cartRmAt(i){
 }
 function cartRm(id){ cart=cart.filter(x=>String(x.id)!==String(id)); try{localStorage.setItem('tf_c',JSON.stringify(cart));}catch(e){} updBadge();renderCartPage(); }
 
-// ─── AUTH (Supabase) ──────────────────────────────────────
+// ─── AUTH (Firebase) ──────────────────────────────────────
 // ─── 首購新手須知 Modal ─────────────────────────────────────
 async function _maybeShowWelcome(){
   if(localStorage.getItem('geto_welcomed')) return; // 已看過，不再顯示
@@ -7244,17 +7244,17 @@ async function loginWithEmail(){
     }
 
     // 登入失敗，判斷是「密碼錯誤」還是「帳號不存在」還是「Google 帳號衝突」
-    // 相容 Firebase error code + Supabase error message
+    // Firebase 錯誤代碼
     const errCode = signInErr?.code || '';
     const errMsg = (signInErr?.message||'').toLowerCase();
 
-    // email-already-in-use：signUp 衝突（Firebase）或 Supabase 同類錯誤
+    // email-already-in-use：註冊時信箱已存在
     if(errCode==='auth/email-already-in-use' || errMsg.includes('already registered') || errMsg.includes('user already exists')){
       if(errEl){ errEl.textContent='此信箱已有帳號。若您曾用 Google 登入，請改用 Google 登入按鈕；若忘記密碼，請按上方「忘記密碼？」。'; errEl.style.display=''; }
       return;
     }
 
-    // 密碼錯誤（Firebase: wrong-password / invalid-credential；Supabase: invalid login/credentials）
+    // 密碼錯誤（wrong-password / invalid-credential）
     if(errCode==='auth/wrong-password' || errMsg.includes('invalid login') || errMsg.includes('invalid credentials') || errMsg.includes('email not confirmed')){
       if(errEl){ errEl.textContent='密碼錯誤，或此信箱是用 Google 登入建立的，請改用上方 Google 登入按鈕。'; errEl.style.display=''; }
       pwEl?.focus();
@@ -7344,7 +7344,7 @@ function toggleUMenu(){document.getElementById('um')?.classList.toggle('open');}
 function closeUMenu(){document.getElementById('um')?.classList.remove('open');}
 document.addEventListener('click',e=>{if(!e.target.closest('#uw'))closeUMenu();});
 
-// 監聽登入狀態變化（等 supabase async 載入後才掛接）
+// 監聽登入狀態變化（等 Firebase 載入後才掛接）
 _sbReady.then(() => {
   _sb.auth.onAuthStateChange(async (event, session) => {
   if(session?.user){
@@ -7371,14 +7371,14 @@ _sbReady.then(() => {
     if(event==='SIGNED_IN'){
       // Firebase 重新整理頁面恢復登入也會觸發 SIGNED_IN；只有真的按登入時才顯示歡迎
       if(!session.restored) showToast('👋 歡迎，'+user.name.split(' ')[0]+'！');
-      // 登入後從 Supabase 載入購物車、收藏、IP追蹤
+      // 登入後從資料庫載入購物車、收藏、IP追蹤
       loadUserDataFromSb();
       // 登入後載入站內通知
       loadNotifications();
       // 登入後檢查 IP 開單通知
       setTimeout(checkIpNotifications, 500);
       // 限購記錄：loadUserDataFromSb() 內的 _buildOrderedQtyMapFromSb() 會重建，不在這裡重複讀一次訂單
-      // 清除 Supabase 登入後留下的 # fragment
+      // 清除網址上殘留的 # fragment
       if(window.location.hash){
         history.replaceState(null, '', window.location.pathname);
       }
@@ -7405,7 +7405,7 @@ _sbReady.then(() => {
     _resetUserSyncState(); // 登出：下次登入要先讀完雲端資料才允許上傳
     user = null;
     userProfile = { name:'', phone:'' }; // 登出時清空 profile
-    cart = []; // 登出時清空購物車（Supabase 保留，下次登入重新載入）
+    cart = []; // 登出時清空購物車（雲端保留，下次登入重新載入）
     orderedQtyMap = {}; // 登出時清除記憶體中的已下單記錄
     _notifCache = []; // 清通知快取
     renderNotifBell(); // 隱藏鈴鐺
@@ -7465,7 +7465,7 @@ function stopNewOrderPoller(){
   if(wrap) wrap.style.display = 'none';
 }
 
-// 【全域版初始化】直接從 Supabase 抓當前所有 new 訂單建立基準集合
+// 【全域版初始化】直接抓當前所有 new 訂單建立基準集合
 // 解決後台尚未開啟、_allAdminOrders 為空時，舊版會把基準集誤設成空集合，
 // 導致 _checkNewOrders() 把所有舊的 new 訂單都誤判成「新來的」而重複通知
 async function _initKnownOrdersFromServer(){
@@ -7666,7 +7666,7 @@ function openAdmin(){
     _initKnownOrders();
     startNewOrderPoller();
   });
-  acLoadFromSupabase();
+  acLoadFromDb();
   document.getElementById('ap').classList.add('open');
   const _csf=document.getElementById('csFloatBtn'); if(_csf)_csf.style.display='none';
 }
@@ -8022,7 +8022,7 @@ function clearImgField(){
 }
 
 // ─── AUTOCOMPLETE ────────────────────────────────────────
-// 直接從 Supabase products 表撈，不依賴快取
+// 直接從 products 撈，不依賴快取
 let acMemory = { ip: [], brand: [], form: [] };
 let _acLastLoaded = 0; // 上次撈取時間戳
 
@@ -8034,7 +8034,7 @@ const _BRAND_ALIAS_ZH = {
   '景品':'BANPRESTO', '班普雷斯托':'BANPRESTO', '凱納大象':'Kenelephant',
 };
 
-async function acLoadFromSupabase(force){
+async function acLoadFromDb(force){
   const _now = Date.now();
   if(!force && _acLastLoaded && (_now - _acLastLoaded) < 5 * 60 * 1000) return; // 5分鐘內不重複撈（除非強制刷新）
   try{
@@ -8055,7 +8055,7 @@ async function acLoadFromSupabase(force){
     _renderAcTags('fIP',    'ip');
     _renderAcTags('fBrand', 'brand');
     _renderAcTags('fForm',  'form');
-  }catch(e){ console.warn('acLoadFromSupabase error:', e); }
+  }catch(e){ console.warn('acLoadFromDb error:', e); }
 }
 
 function acInput(fieldId, type){
@@ -8091,9 +8091,9 @@ function acPick(fieldId, type, value){
   if(list){ list.classList.remove('open'); }
 }
 
-// 儲存商品後重新從 Supabase 載入，確保清單保持最新
+// 儲存商品後重新載入，確保清單保持最新
 function acRememberProduct(){
-  // 雙保險①：不等 Supabase 回應，先把這次剛用的值直接插到最前面，標籤立刻更新
+  // 雙保險①：不等資料庫回應，先把這次剛用的值直接插到最前面，標籤立刻更新
   const _justIp    = document.getElementById('fIP')?.value.trim();
   const _justBrand = document.getElementById('fBrand')?.value.trim();
   const _justForm  = document.getElementById('fForm')?.value.trim();
@@ -8103,8 +8103,8 @@ function acRememberProduct(){
   _renderAcTags('fIP',    'ip');
   _renderAcTags('fBrand', 'brand');
   _renderAcTags('fForm',  'form');
-  // 雙保險②：強制跳過節流鎖，重新跟 Supabase 同步一次，確保長期資料一致
-  setTimeout(()=>acLoadFromSupabase(true), 500);
+  // 雙保險②：強制跳過節流鎖，重新同步一次，確保長期資料一致
+  setTimeout(()=>acLoadFromDb(true), 500);
 }
 
 // ─── 多規格（多維度）產生器：Tag Input 標籤式輸入 ────────────
@@ -9288,7 +9288,7 @@ async function forceCloseDeadline(id){
   p.deadline = newDeadline;
   persist();
 
-  // 同步 Supabase
+  // 同步資料庫
   if(p.id && !String(p.id).startsWith('p')){
     const {error} = await _sb.from('products').update({deadline: newDeadline}).eq('id', p.id);
     if(error){ showToast('❌ 結單失敗：'+error.message); return; }
@@ -9336,7 +9336,7 @@ async function delP(id){
   const p=products.find(x=>String(x.id)===String(id));
   if(!p){showToast('找不到商品');return;}
   if(!confirm(`確定刪除「${p.name.slice(0,20)}」？`))return;
-  await deleteProductFromSupabase(id);
+  await deleteProductFromDb(id);
   products=products.filter(x=>String(x.id)!==String(id));
   localStorage.removeItem('tf_p_ts'); // 清快取時間戳，強制下次 sync
   persist();renderAdminList();renderShop();showToast('已刪除商品');
@@ -9533,7 +9533,7 @@ async function saveProduct(continueAdd=false){
   const _unlockSave = ()=>_saveBtns.forEach((b,i)=>{ b.disabled=false; b.textContent=_saveLabels[i]; });
   let err;
   try {
-    err = await saveProductToSupabase({...data, cnt: editingId ? (products.find(x=>String(x.id)===String(editingId))?.cnt||0) : 0}, editingId);
+    err = await saveProductToDb({...data, cnt: editingId ? (products.find(x=>String(x.id)===String(editingId))?.cnt||0) : 0}, editingId);
   } catch(e) {
     localStorage.removeItem(_lockKey);
     _unlockSave();
@@ -9670,7 +9670,7 @@ async function saveProduct(continueAdd=false){
     swTab(2); // 切到商品列表
   }
   // 背景靜默更新（確保 sync 完成後也更新商品列表）
-  syncProductsFromSupabase().then(()=>{ renderAdminList(); }).catch(e=>console.warn('background sync error:', e));
+  syncProductsFromDb().then(()=>{ renderAdminList(); }).catch(e=>console.warn('background sync error:', e));
 }
 // ─── 表單欄位填寫狀態（綠色背景） ────────────────────────────
 const _FORM_FIELDS = ['fName','fBrand','fPrice','fDeposit','fLimit','fIP','fForm',
@@ -9921,7 +9921,7 @@ async function _autoAddImgUrl(){
   inp.value = '';
 
   // 若已是本站 Cloudinary 圖片，直接用，不重複上傳
-  if(url.includes('res.cloudinary.com/r1gcwk0x/')){   // Supabase 舊圖網址會往下轉存到 Cloudinary
+  if(url.includes('res.cloudinary.com/r1gcwk0x/')){   // 其他網址會往下轉存到 Cloudinary
     _adminImgs.push(url);
     renderAdminImgPreviews();
     showToast('✅ 已加入圖片');
@@ -11049,7 +11049,7 @@ async function aoUpdateStatus(id, newStatus, opts){
       const hasVS=p.variantStocks&&Object.keys(p.variantStocks).length>0;
       const upd={stock_status:'in_stock'};
       if(hasVS && v && p.variantStocks[v]!=null){
-        // 從 Supabase 拿最新規格庫存再加回去
+        // 從資料庫拿最新規格庫存再加回去
         const {data:_fresh}=await _sb.from('products').select('variant_stocks').eq('id',p.id).single();
         const _vs=(_fresh&&_fresh.variant_stocks)?_fresh.variant_stocks:p.variantStocks;
         _vs[v]=(_vs[v]||0)+restore;
@@ -11068,7 +11068,7 @@ async function aoUpdateStatus(id, newStatus, opts){
     }
     // 清除快取強制重新同步
     try{localStorage.removeItem('tf_p');localStorage.removeItem('tf_p_ts');}catch(e){}
-    setTimeout(()=>syncProductsFromSupabase().then(()=>renderShop()),300);
+    setTimeout(()=>syncProductsFromDb().then(()=>renderShop()),300);
   }
   if(o) o.status=newStatus;
   _aoRenderStats();_aoRenderTabs();_aoRenderCards();
@@ -11166,7 +11166,7 @@ async function restoreOrder(id){
     const v = it.variant&&it.variant!=='單一規格' ? it.variant : '';
     const hasVS = p.variantStocks && Object.keys(p.variantStocks).length>0;
     if(hasVS && v && p.variantStocks[v]!=null){
-      // 從 Supabase 拉最新庫存
+      // 從資料庫拉最新庫存
       const {data:_fresh} = await _sb.from('products').select('variant_stocks').eq('id',p.id).single();
       const _vs = (_fresh?.variant_stocks) || p.variantStocks;
       if((_vs[v]||0) < qty){
@@ -11218,7 +11218,7 @@ async function restoreOrder(id){
 
   // 清除快取強制重新同步
   try{ localStorage.removeItem('tf_p'); localStorage.removeItem('tf_p_ts'); }catch(e){}
-  setTimeout(()=>syncProductsFromSupabase().then(()=>renderShop()), 300);
+  setTimeout(()=>syncProductsFromDb().then(()=>renderShop()), 300);
 
   _aoRenderStats(); _aoRenderTabs(); _aoRenderCards();
   showToast(`✅ 訂單 #${id} 已恢復為「已成立」`);
@@ -12597,7 +12597,7 @@ async function submitPayReport(){
   const btn = document.querySelector('#payReportModal button:last-child');
   if(btn){ btn.disabled=true; btn.textContent='提交中…'; }
 
-  // 存入 orders 的 payment_code 欄位（需在 Supabase 新增此欄位）
+  // 存入 orders 的 payment_code 欄位
   const {error} = await _sb.from('orders').update({payment_code: code}).eq('id', _payReportOrderId);
   if(btn){ btn.disabled=false; btn.textContent='確認提交'; }
   if(error){ showToast('❌ 提交失敗，請稍後再試'); return; }
@@ -12646,7 +12646,7 @@ function updatePaymentBell(){
   }
 }
 
-// 管理員訂單角標：直接從 Supabase 抓 new 狀態訂單數，不需要後台開啟
+// 管理員訂單角標：直接抓 new 狀態訂單數，不需要後台開啟
 async function _refreshAdminOrderBadge(){
   if(!isAdmin()) return;
   const wrap  = document.getElementById('adminOrderBellWrap');
@@ -12734,7 +12734,7 @@ function showToast(m){
 // ─── 通知系統 ─────────────────────────────────────────────────
 let _notifCache = [];
 
-// 寫入一筆通知到 Supabase notifications 表
+// 寫入一筆通知到 notifications
 async function insertNotification(userEmail, type, title, body, orderId=null, productId=null){
   if(!_sb || !userEmail) return;
   try{
@@ -13102,10 +13102,10 @@ try{ renderShop(); }catch(e){ console.warn('renderShop init error:',e); }
 // ── Stale-while-revalidate：快取 5 分鐘內直接用，過期才重拉 ────────
 const _cacheValid = products.length && localStorage.getItem('tf_p_ver')===_CACHE_VERSION && _isCacheFresh();
 if(_cacheValid){
-  // 快取新鮮（5分鐘內）：直接用，不打 Supabase
+  // 快取新鮮（5分鐘內）：直接用，不讀資料庫
   setTimeout(()=>{ try{ _restoreHashPage(); }catch(e){} }, 0);
 } else {
-  syncProductsFromSupabase();
+  syncProductsFromDb();
 }
 // 首購新手須知：商品資料確認後延遲 800ms 再判斷（確保 session 狀態已恢復）
 setTimeout(_maybeShowWelcome, 800);
@@ -13140,7 +13140,7 @@ setInterval(()=>{
   renderShop();
 }, 60 * 1000);
 
-// 頁面載入：先讓 Supabase 確認登入狀態，再 renderAuth
+// 頁面載入：先讓 Firebase 確認登入狀態，再 renderAuth
 (async()=>{
   await _sbReady;
   if(!_sb){ renderAuth(); updBadge(); updateNavFavsBadge(); return; }
@@ -13158,7 +13158,7 @@ setInterval(()=>{
     user = null;
     userProfile = { name:'', phone:'' };
   }
-  // 清除 URL hash(Supabase OAuth 會留下 #)
+  // 清除 URL hash（舊版登入會留下 #）
   if(window.location.hash){
     history.replaceState(null, '', window.location.pathname);
   }
@@ -13167,7 +13167,7 @@ setInterval(()=>{
   // 載入通知（登入後才顯示鈴鐺）
   // 已登入者的通知由 onAuthStateChange（SIGNED_IN）載入，這裡不重複讀
   if(!user?.email){ renderNotifBell(); }
-  // hash 恢復在 syncProductsFromSupabase 後執行，確保 products 已載入
+  // hash 恢復在 syncProductsFromDb 後執行，確保 products 已載入
 })();
 </script>
 
