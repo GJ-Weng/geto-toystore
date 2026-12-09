@@ -1082,6 +1082,7 @@ textarea.fi{min-height:64px;resize:vertical}
 .aoc-cinfo span{display:flex;align-items:center;gap:3px}
 .aoc-total{font-size:14px;font-weight:700;color:var(--red);flex-shrink:0}
 .aoc-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;padding:0 16px 12px}
+.aoc-sent{align-self:center;font-size:12px;font-weight:600;color:#1a56c4;background:#e8f0fc;padding:3px 10px;border-radius:12px;white-space:nowrap}
 .aoc-btn{height:30px;padding:0 12px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:1px solid;transition:all .15s}
 /* 訂單卡片：主要動作（深藍實心）／次要動作（白底）／更多選單 */
 .aoc-btn.aoc-b1{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
@@ -3852,6 +3853,11 @@ function oStatusInfo(s, price){
   return ORDER_STATUS[s] || {label:s, cls:'os-confirmed'};
 }
 
+// 客人看到的狀態：已成立／部分出貨但已寄出 → 顯示「已寄出」
+function _myStatusInfo(o){
+  if(o.sent_at && ['paid','partial'].includes(o.status)) return {label:'已寄出', cls:'os-partship'};
+  return oStatusInfo(o.status, o.price);
+}
 let ordersTabFilter = 'all';
 let allOrdersCache = [];
 
@@ -4205,6 +4211,7 @@ function _orderItemArrivalTag(it, o, isAdmin){
   if(it && it.cut) return '<span class="oi-arrival cut">✕ 廠商砍單・不收費</span>';
   if(!o || ['cancelled','shipped'].includes(o.status)) return '';
   if(it.shipped === true) return '<span class="oi-arrival shipped">✓ 已出貨</span>';
+  if(o.sent_at && o.status==='paid') return '<span class="oi-arrival shipped">🚚 已寄出</span>';
   const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
   if(prod?.arrivedAt) return '<span class="oi-arrival arrived">✅ 已到貨</span>';
   const raw = String(prod?.arrival || it.arrival || '').trim();
@@ -4226,6 +4233,7 @@ function _myOrderStrip(o){
   }
   if(o.status==='new') return `<div class="moc-strip info">📝 免訂金訂單，等待小編確認成立</div>`;
   if(o.status==='pickup_ready') return `<div class="moc-strip pick">🏪 商品已到貨，請與我們約時間自取</div>`;
+  if(o.sent_at && ['paid','partial'].includes(o.status)) return `<div class="moc-strip info">🚚 ${fmtD(o.sent_at)} 已寄出，請留意${(o.store||'').includes('郵')?'郵局':'賣貨便'}取件通知</div>`;
   if(o.refund_due>0){
     return o.refunded_at
       ? `<div class="moc-strip ok">✓ 已退款 <b>NT$ ${Number(o.refund_due).toLocaleString()}</b>（${fmtD(o.refunded_at)}）</div>`
@@ -4252,7 +4260,7 @@ function renderOrdersList(){
     if(!Array.isArray(items)||!items.length){
       items=[{product_emoji:o.product_emoji,product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price}];
     }
-    const si = oStatusInfo(o.status, o.price);
+    const si = _myStatusInfo(o);
     const dep = o.price || 0;
     const realTotal = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
     const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
@@ -4308,7 +4316,7 @@ function openOrderDetail(orderId){
   if(!Array.isArray(items)||!items.length){
     items=[{product_emoji:o.product_emoji,product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price}];
   }
-  const si = oStatusInfo(o.status, o.price);
+  const si = _myStatusInfo(o);
   const dep = o.price || 0; // 應付訂金直接用 orders.price（管理員可調整過）
   const total = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
   const tail = Math.max(0, total - dep);
@@ -4328,7 +4336,8 @@ function openOrderDetail(orderId){
     const _isPick = (o.store||'').startsWith('自取');
     const _st=[{label:'下單',sub:'訂單成立'},{label:'確認中',sub:'款項確認'},
                {label:_isPick?'待自取':'出貨中',sub:_isPick?'請約時間取貨':'商品寄出'},{label:'已完成',sub:'訂單完成'}];
-    const _ci={new:0,paid:1,partial:2,pickup_ready:2,shipped:4}[o.status] ?? 0;
+    let _ci={new:0,paid:1,partial:2,pickup_ready:2,shipped:4}[o.status] ?? 0;
+    if(o.sent_at && o.status==='paid') _ci=2;   // 已寄出 → 停在「出貨中」
     return `<div class="od-tl">${_st.map((s,i)=>{
       const st = i<_ci ? 'done' : i===_ci ? 'act' : '';
       return `<div class="od-tl-s ${st}">
@@ -10422,7 +10431,9 @@ const _AO_TODO = [
      return left > 0 && left < 24*60*60*1000;
    }},
   {key:'ship',    icon:'📦', label:'已到貨・待出貨', cls:'info',
-   test:o=>['paid','partial'].includes(o.status) && _aoPendingItems(o).some(it=>_prodById(it.product_id||it.id)?.arrivedAt)},
+   test:o=>['paid','partial'].includes(o.status) && !o.sent_at && _aoPendingItems(o).some(it=>_prodById(it.product_id||it.id)?.arrivedAt)},
+  {key:'sent',    icon:'🚚', label:'已寄出・待取件', cls:'info',
+   test:o=>['paid','partial'].includes(o.status) && !!o.sent_at},
   {key:'pickup',  icon:'🏪', label:'待自取', cls:'info',
    test:o=>o.status==='pickup_ready'},
   {key:'refund',  icon:'💸', label:'待退款', cls:'urgent',
@@ -10706,7 +10717,9 @@ function _aoRenderCards(){
     const canShip      = ['paid','partial'].includes(o.status) && !_oIsPickup;
     const canPickupReady = _oIsPickup && ['paid','partial'].includes(o.status);
     const canPickupDone  = _oIsPickup && o.status==='pickup_ready';
-    const canPart      = o.status==='paid' && !_oIsPickup;
+    // 部分出貨：訂單裡還沒砍單的商品超過 1 件才有意義
+    const _units = (()=>{ try{ const a=JSON.parse(o.note||'[]'); return Array.isArray(a)&&a.length ? a.filter(i=>!i.cut).reduce((s,i)=>s+(i.qty||1),0) : (o.qty||1); }catch(e){ return 1; } })();
+    const canPart      = o.status==='paid' && !_oIsPickup && _units>1;
     const canCancel    = ['new','paid'].includes(o.status);
     const isDone       = ['shipped','cancelled'].includes(o.status);
     const _priorityScore = _getPriorityScore(o);
@@ -10788,19 +10801,23 @@ function _aoRenderCards(){
             : _isStockOrder ? `<button class="aoc-btn aoc-b1" onclick="aoMarkStockPaid(${o.id},${_isPreorder})">✓ 確認訂單成立</button>`
             : canPickupReady ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'pickup_ready')">🏪 通知自取</button>`
             : canPickupDone ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 已完成自取</button>`
-            : canShip ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 完成訂單</button>`
+            : canShip && !o.sent_at ? `<button class="aoc-btn aoc-b1" onclick="aoMarkSent(${o.id},true)">🚚 已寄出</button>`
+            : canShip ? `<button class="aoc-btn aoc-b1" onclick="aoUpdateStatus(${o.id},'shipped')">✓ 完成訂單</button><span class="aoc-sent">🚚 ${_fmtMD(o.sent_at)} 已寄出・等客人取件</span>`
             : '';
           // 次要動作：常用、跟這筆訂單取貨方式有關的
           const second = [
             canPart ? `<button class="aoc-btn aoc-b2" onclick="aoUpdateStatus(${o.id},'partial')">部分出貨</button>` : '',
-            !_oIsPickup && !_isPost ? `<button class="aoc-btn aoc-b2" onclick="gen711Script(${o.id})">📦 賣貨便賣場</button>` : '',
-            !_oIsPickup && !_isPost ? `<button class="aoc-btn aoc-b2" onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
+            !_oIsPickup && !_isPost && !o.sent_at ? `<button class="aoc-btn aoc-b2" onclick="gen711Script(${o.id})">📦 賣貨便賣場</button>` : '',
+            !_oIsPickup && !_isPost && !o.sent_at ? `<button class="aoc-btn aoc-b2" onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
             !_oIsPickup && _isPost ? `<button class="aoc-btn aoc-b2" onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
           ].join('');
           // 不常用／不可逆的動作收進「⋯ 更多」
           const more = [
             o.status==='new' ? `<button onclick="openAdjustAmount(${o.id})">✏️ 調整金額</button>` : '',
             canPickupReady ? `<button onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成</button>` : '',
+            canShip && !o.sent_at ? `<button onclick="aoUpdateStatus(${o.id},'shipped')">✓ 直接完成訂單</button>` : '',
+            canShip && o.sent_at ? `<button onclick="aoMarkSent(${o.id},false)">↩ 取消「已寄出」</button>` : '',
+            !_oIsPickup && !_isPost && o.sent_at ? `<button onclick="gen711Script(${o.id})">📦 賣貨便賣場</button><button onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
             !_oIsPickup && _isPost ? `<button onclick="gen711Script(${o.id})">📦 賣貨便賣場</button><button onclick="sendShipEmail(${o.id})">📧 寄賣場連結</button>` : '',
             !_oIsPickup && !_isPost ? `<button onclick="openPostModal(${o.id})">📮 郵寄出貨</button>` : '',
             o.status!=='new' && !(o.refund_due>0) ? `<button onclick="aoEditRefund(${o.id})">💸 記錄退款</button>` : '',
@@ -10823,6 +10840,25 @@ function _aoRenderCards(){
       </div>
     </div>`;
   }).join('');
+}
+
+// ─── 已寄出（賣貨便／郵寄）：記寄出時間，客人取件後再按完成 ─────
+function _fmtMD(iso){ const d=new Date(iso); return isNaN(d)?'':`${d.getMonth()+1}/${d.getDate()}`; }
+async function aoMarkSent(id, on){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  if(!on && !confirm('取消「已寄出」標記？')) return;
+  await _sbReady;
+  const val = on ? new Date().toISOString() : null;
+  const {error}=await _sb.from('orders').update({sent_at:val}).eq('id',id);
+  if(error){ showToast('❌ 更新失敗：'+error.message); return; }
+  o.sent_at = val;
+  if(on && o.user_email){
+    const isPost=(o.store||'').includes('郵');
+    insertNotification(o.user_email,'order_status','🚚 商品已寄出',
+      `您的訂單 ${o.order_code||('#'+id)} 已${isPost?'郵寄':'透過賣貨便'}寄出，請留意${isPost?'郵局':'賣貨便'}的取件通知，取貨後訂單即完成。`, id, null);
+  }
+  _aoRenderStats(); _aoRenderCards();
+  showToast(on ? '🚚 已標記寄出，並通知客人' : '已取消寄出標記');
 }
 
 // ─── 客人紀錄標籤 ─────────────────────────────────────────────
