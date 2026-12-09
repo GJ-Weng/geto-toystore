@@ -742,6 +742,27 @@ textarea.fi{min-height:64px;resize:vertical}
 
 /* Detail page deposit hint */
 .det-deposit{font-size:13px;color:var(--ink3);margin-top:6px}
+.dkey{margin-top:14px;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:4px 14px}
+.dkey:empty{display:none}
+.dk-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:9px 0;font-size:13px;border-bottom:1px dashed var(--border)}
+.dk-row:last-child{border-bottom:none}
+.dk-l{width:64px;flex-shrink:0;color:var(--ink3)}
+.dk-v{font-weight:700;color:var(--ink)}
+.dk-v.off{color:var(--ink3);text-decoration:line-through;font-weight:500}
+.dk-v.ok{color:#2e7d32}
+.dk-note{font-size:12px;color:var(--ink3)}
+.dk-b{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--red-light);color:var(--red)}
+.dk-b.hot{background:#fdecec;color:#dc2626}
+.dk-b.off{background:#f3f4f6;color:var(--ink3)}
+.vc-p{font-size:12px;color:var(--ink3);margin-left:2px}
+.vchip.sel .vc-p{color:inherit}
+@media(max-width:880px){
+  /* 手機：收藏／加入預購固定在畫面底部，不用捲到最下面 */
+  #detailView .dactions{position:sticky;bottom:0;z-index:50;background:var(--white);margin:12px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--border);box-shadow:0 -4px 12px rgba(0,0,0,.06)}
+  #detailView .dactions .btn-collect{flex:0 0 auto;padding:0 14px}
+  .dk-l{width:56px}
+  .dk-note{flex-basis:100%;padding-left:66px;margin-top:-2px}
+}
 .det-deposit b{color:var(--ink2)}
 
 /* Admin settings */
@@ -1515,6 +1536,7 @@ textarea.fi{min-height:64px;resize:vertical}
       <div class="dprice" id="dPrice"></div>
       <div class="dprice-hint" id="dPriceHint" style="display:none;font-size:11px;color:var(--ink3);margin-top:2px"></div>
       <div class="det-deposit" id="dDeposit" style="display:none">需付訂金：<b id="dDepositAmt"></b></div>
+      <div class="dkey" id="dKey"></div>
       <div class="dsep"></div>
       <div id="variantSection" style="display:none">
         <div class="dlabel">規格選擇</div>
@@ -1530,9 +1552,9 @@ textarea.fi{min-height:64px;resize:vertical}
         </div>
         <span id="dLimit" style="font-size:12px;color:var(--ink3)"></span>
       </div>
-      <div class="dsep"></div>
-      <div id="dMeta"></div>
-      <div class="dactions">
+      <div id="dStockInfo" style="margin-top:10px"></div>
+      <!-- 購買按鈕放在說明前面：桌機不用捲；手機會固定在畫面底部 -->
+      <div class="dactions" style="margin-top:16px">
         <button class="btn-collect" id="btnCollect" onclick="toggleDetailFav()">♡ 收藏</button>
         <button class="btn-preorder" id="btnPreorder" onclick="addDetailToCart()">立即預購</button>
       </div>
@@ -1541,6 +1563,8 @@ textarea.fi{min-height:64px;resize:vertical}
         <div style="font-size:11px;font-weight:700;color:#4a6fa5;margin-bottom:10px;letter-spacing:.5px">⚙️ 管理員快速操作</div>
         <div id="adminDetailBtns" style="display:flex;gap:8px;flex-wrap:wrap"></div>
       </div>
+      <div class="dsep"></div>
+      <div id="dMeta"></div>
     </div>
   </div>
   <!-- 相關商品 -->
@@ -5018,8 +5042,9 @@ function openDetail(id){
   const _dep = getProductDeposit(p);
   const _ddep=document.getElementById('dDeposit');
   const _damt=document.getElementById('dDepositAmt');
-  if(_ddep){_ddep.style.display=(p.type==='預購'&&_dep>0)?'':'none';}
+  if(_ddep){_ddep.style.display='none';}   // 訂金改顯示在下方重點資訊框
   if(_damt){_damt.textContent='NT$ '+_dep.toLocaleString();}
+  document.getElementById('dKey').innerHTML = _detailKeyInfo(p);
   document.getElementById('dQtyVal').textContent='1';
   document.getElementById('dLimit').textContent=p.limit?`每人限購 ${p.limit}`:'';
 
@@ -5033,16 +5058,14 @@ function openDetail(id){
   const _hasVariantStocks = p.variantStocks && Object.keys(p.variantStocks).length > 0;
   const _noVariant = !p.variants || p.variants.length === 0;
   const _totalRemain = (_noVariant && p.stock > 0) ? p.stock : null;
-  document.getElementById('dMeta').innerHTML=`
+  document.getElementById('dStockInfo').innerHTML=`
     ${p.type==='現貨'&&_totalRemain!==null?`<div class="dmeta-row"><span style="color:${_totalRemain===0?'#e74c3c':'#2e7d32'};font-weight:700">📦 剩餘庫存：${_totalRemain===0?'已售完':_totalRemain+' 件'}</span></div>`:''}
     ${p.type==='現貨'&&_hasVariantStocks?`<div class="dmeta-row" id="dVariantStock" style="display:none"></div>`:''}
     ${p.type==='現貨'&&!_totalRemain&&!_hasVariantStocks?`<div class="dmeta-row"><span style="color:var(--ink3)">庫存：無限制</span></div>`:''}
 
     ${p.type==='現貨'&&p.cnt>0?`<div class="dmeta-row"><span style="color:var(--ink2)">🛒 已售出 ${p.cnt} 件</span></div>`:''}
-    <div data-role="desc">${_renderProductDesc(p.description)}</div>
-    ${p.deadline?`<div class="dmeta-row"><span style="color:var(--red);font-weight:700">結單日期：${p.deadline.replace(' ',' ')}</span><span class="stbadge ${_deadlinePassed?'':'stpre'}" style="${_deadlinePassed?'background:#f5f5f5;color:#888':''}">${_deadlinePassed?'已結單':p.type==='預購'?'預購中':'現貨'}</span></div>`:''}
-    ${p.arrival?`<div class="dmeta-row"><span>預計到貨：${p.arrival}</span></div>`:''}
   `;
+  document.getElementById('dMeta').innerHTML=`<div data-role="desc">${_renderProductDesc(p.description)}</div>`;
 
   // Fav & Buy button
   updateDetailFavBtn();
@@ -5109,6 +5132,41 @@ function openDetail(id){
       _relSec.style.display='none';
     }
   }
+}
+
+// 詳情頁重點資訊：結單（倒數）、預計到貨、訂金／尾款
+function _detailKeyInfo(p){
+  const rows = [];
+  if(p.type==='預購'){
+    const c = p.deadline ? _deadlineCutoff(p.deadline) : null;
+    if(c){
+      const W='日一二三四五六';
+      const today=new Date(); today.setHours(0,0,0,0);
+      const day=new Date(c); day.setHours(0,0,0,0);
+      const left=Math.round((day-today)/86400000);
+      const hm = `${String(c.getHours()).padStart(2,'0')}:${String(c.getMinutes()).padStart(2,'0')}`;
+      const passed = isDeadlinePassed(p.deadline);
+      const badge = passed ? '<span class="dk-b off">已結單</span>'
+        : left<=0 ? '<span class="dk-b hot">今天截單</span>'
+        : left<=3 ? `<span class="dk-b hot">剩 ${left} 天</span>`
+        : `<span class="dk-b">剩 ${left} 天</span>`;
+      rows.push(`<div class="dk-row"><span class="dk-l">結單</span><span class="dk-v${passed?' off':''}">${c.getFullYear()}/${c.getMonth()+1}/${c.getDate()}（${W[c.getDay()]}）${hm}</span>${badge}</div>`);
+    }
+    if(p.arrivedAt){
+      rows.push(`<div class="dk-row"><span class="dk-l">到貨</span><span class="dk-v ok">✅ 已到貨</span></div>`);
+    }else if(p.arrival){
+      rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span><span class="dk-note">依原廠進度，可能延期</span></div>`);
+    }
+    const dep = getProductDeposit(p);
+    const _pr = getPriceRange(p);
+    if(dep>0){
+      const tail = _pr.min===_pr.max ? `，到貨後付尾款 NT$${Math.max(0,_pr.min-dep).toLocaleString()}` : '，到貨後付尾款';
+      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-v">NT$${dep.toLocaleString()}</span><span class="dk-note">${tail.slice(1)}</span></div>`);
+    }else{
+      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-v">免訂金</span><span class="dk-note">到貨後付全額</span></div>`);
+    }
+  }
+  return rows.length ? rows.join('') : '';
 }
 
 function selThumb(el){
@@ -5206,6 +5264,8 @@ function _renderVariantGrid(p){
     }).join('');
   } else if(p.variants && p.variants.length>0){
     vs.style.display='';
+    // 各規格價格不同時，按鈕上直接標價格
+    const _vPriceDiff=new Set(p.variants.map(v=>(p.variantPrices&&p.variantPrices[v])?p.variantPrices[v]:p.price)).size>1;
     vg.innerHTML=p.variants.map(v=>{
       const _vstk=(p.variantStocks&&p.variantStocks[v]!=null)?p.variantStocks[v]:null;
       const _rem=getVariantStockRemaining(p, v);
@@ -5214,7 +5274,9 @@ function _renderVariantGrid(p){
       const stockLabel=sold?' <span style="font-size:10px;color:#e74c3c">售完</span>'
                        :low ?` <span style="font-size:10px;color:#e67300">剩${_vstk}</span>`
                        :'';
-      return `<button class="vchip${sold?' disabled':''}" onclick="${sold?'':'selVariant(this,\''+v+'\')' }" style="${sold?'opacity:.4;cursor:not-allowed;text-decoration:line-through;':''}">${v}${stockLabel}</button>`;
+      const _vp=(p.variantPrices&&p.variantPrices[v])?p.variantPrices[v]:p.price;
+      const priceLabel=_vPriceDiff?` <span class="vc-p">$${Number(_vp).toLocaleString()}</span>`:'';
+      return `<button class="vchip${sold?' disabled':''}" onclick="${sold?'':'selVariant(this,\''+v+'\')' }" style="${sold?'opacity:.4;cursor:not-allowed;text-decoration:line-through;':''}">${v}${priceLabel}${stockLabel}</button>`;
     }).join('');
   } else {
     vs.style.display='none';
@@ -5380,7 +5442,7 @@ function updateDetailBuyBtn(p){
   } else {
     const _depAmt = getProductDeposit(p);
     const _label = p.type==='預購'
-      ? (_depAmt>0 ? '加入預購(訂金 NT$'+_depAmt+')' : '加入預購')
+      ? (_depAmt>0 ? '加入預購（訂金 NT$'+_depAmt.toLocaleString()+'）' : '加入預購')
       : '🛒 加入購物車';
     _en(_label);
   }
