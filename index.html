@@ -742,26 +742,29 @@ textarea.fi{min-height:64px;resize:vertical}
 
 /* Detail page deposit hint */
 .det-deposit{font-size:13px;color:var(--ink3);margin-top:6px}
-.dkey{margin-top:14px;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:4px 14px}
+.dkey{margin-top:16px;background:#f7f1e3;border-radius:10px;padding:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 .dkey:empty{display:none}
-.dk-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:9px 0;font-size:13px;border-bottom:1px dashed var(--border)}
-.dk-row:last-child{border-bottom:none}
-.dk-l{width:64px;flex-shrink:0;color:var(--ink3)}
-.dk-v{font-weight:700;color:var(--ink)}
+.dk-row{display:flex;flex-direction:column;gap:4px;padding:0 18px;min-width:0}
+.dk-row+.dk-row{border-left:1px solid rgba(160,130,70,.18)}
+.dk-l{font-size:11.5px;color:var(--ink3);letter-spacing:.5px}
+.dk-vw{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dk-v{font-size:15px;font-weight:700;color:var(--ink)}
 .dk-v.off{color:var(--ink3);text-decoration:line-through;font-weight:500}
 .dk-v.ok{color:#2e7d32}
-.dk-note{font-size:12px;color:var(--ink3)}
-.dk-b{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--red-light);color:var(--red)}
-.dk-b.hot{background:#fdecec;color:#dc2626}
-.dk-b.off{background:#f3f4f6;color:var(--ink3)}
+.dk-note{font-size:11.5px;color:var(--ink3);line-height:1.5}
+.dk-b{font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;background:#fff;color:var(--red);white-space:nowrap}
+.dk-b.hot{background:#dc2626;color:#fff}
+.dk-b.off{background:#fff;color:var(--ink3)}
 .vc-p{font-size:12px;color:var(--ink3);margin-left:2px}
 .vchip.sel .vc-p{color:inherit}
 @media(max-width:880px){
   /* 手機：收藏／加入預購固定在畫面底部，不用捲到最下面 */
   #detailView .dactions{position:sticky;bottom:0;z-index:50;background:var(--white);margin:12px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--border);box-shadow:0 -4px 12px rgba(0,0,0,.06)}
   #detailView .dactions .btn-collect{flex:0 0 auto;padding:0 14px}
-  .dk-l{width:56px}
-  .dk-note{flex-basis:100%;padding-left:66px;margin-top:-2px}
+  .dkey{grid-template-columns:1fr;padding:4px 0}
+  .dk-row{display:grid;grid-template-columns:64px 1fr;column-gap:12px;row-gap:2px;align-items:baseline;padding:11px 16px}
+  .dk-row+.dk-row{border-left:none;border-top:1px solid rgba(160,130,70,.15)}
+  .dk-note{grid-column:2}
 }
 .det-deposit b{color:var(--ink2)}
 
@@ -5150,20 +5153,20 @@ function _detailKeyInfo(p){
         : left<=0 ? '<span class="dk-b hot">今天截單</span>'
         : left<=3 ? `<span class="dk-b hot">剩 ${left} 天</span>`
         : `<span class="dk-b">剩 ${left} 天</span>`;
-      rows.push(`<div class="dk-row"><span class="dk-l">結單</span><span class="dk-v${passed?' off':''}">${c.getFullYear()}/${c.getMonth()+1}/${c.getDate()}（${W[c.getDay()]}）${hm}</span>${badge}</div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">結單時間</span><span class="dk-vw"><span class="dk-v${passed?' off':''}">${c.getFullYear()}/${c.getMonth()+1}/${c.getDate()}（${W[c.getDay()]}）${hm}</span>${badge}</span></div>`);
     }
     if(p.arrivedAt){
-      rows.push(`<div class="dk-row"><span class="dk-l">到貨</span><span class="dk-v ok">✅ 已到貨</span></div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">到貨狀態</span><span class="dk-vw"><span class="dk-v ok">✅ 已到貨</span></span></div>`);
     }else if(p.arrival){
-      rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span><span class="dk-note">此為日本出貨月份，抵台後需商檢，到貨可能延後 1～2 個月</span></div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-vw"><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span></span><span class="dk-note">此為日本出貨月份，抵台後需商檢，到貨可能延後 1～2 個月</span></div>`);
     }
     const dep = getProductDeposit(p);
     const _pr = getPriceRange(p);
     if(dep>0){
       const tail = _pr.min===_pr.max ? `，到貨後付尾款 NT$${Math.max(0,_pr.min-dep).toLocaleString()}` : '，到貨後付尾款';
-      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-v">NT$${dep.toLocaleString()}</span><span class="dk-note">${tail.slice(1)}</span></div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-vw"><span class="dk-v">NT$${dep.toLocaleString()}</span></span><span class="dk-note">${tail.slice(1)}</span></div>`);
     }else{
-      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-v">免訂金</span><span class="dk-note">到貨後付全額</span></div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">訂金</span><span class="dk-vw"><span class="dk-v">免訂金</span></span><span class="dk-note">到貨後付全額</span></div>`);
     }
   }
   return rows.length ? rows.join('') : '';
