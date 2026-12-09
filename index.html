@@ -10705,11 +10705,10 @@ function _aoBuildCustStats(){
   return m;
 }
 function _aoCustBadge(o){
+  // 只標「逾期未取貨（棄單）」；一般取消不顯示
   const r = _aoCustMap[(o.user_email||'').toLowerCase()];
-  if(!r || (!r.cancel && !r.noShow)) return '';
-  const parts = [r.cancel?`取消 ${r.cancel}`:'', r.noShow?`未取貨 ${r.noShow}`:''].filter(Boolean).join('・');
-  const bad = r.noShow>0 || r.cancel>=2;
-  return `<span class="cust-flag${bad?' bad':''}" title="這位客人的歷史紀錄：取消 ${r.cancel} 次、逾期未取貨 ${r.noShow} 次、完成 ${r.done} 筆（不含廠商砍單）">⚠️ ${parts}</span>`;
+  if(!r || !r.noShow) return '';
+  return `<span class="cust-flag bad" title="這位客人的紀錄：逾期未取貨（棄單）${r.noShow} 次、取消 ${r.cancel} 次、完成 ${r.done} 筆">🚫 棄單 ${r.noShow} 次</span>`;
 }
 async function aoMarkAbandoned(id){
   const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
