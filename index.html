@@ -780,6 +780,11 @@ textarea.fi{min-height:64px;resize:vertical}
 
 /* ─── ORDERS FULL PAGE ──────────────────────────────────── */
 .orders-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+@media(max-width:768px){
+  .orders-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px;-webkit-overflow-scrolling:touch}
+  .orders-tabs::-webkit-scrollbar{display:none}
+  .orders-tab{flex:0 0 auto;height:34px;padding:0 14px}
+}
 .orders-tab{height:36px;padding:0 16px;border:1px solid var(--border2);border-radius:40px;font-size:13px;color:var(--ink2);cursor:pointer;background:var(--white);transition:all .15s}
 .orders-tab:hover{border-color:var(--ink)}
 .orders-tab.act{background:var(--red);color:#fff;border-color:var(--red)}
@@ -791,6 +796,31 @@ textarea.fi{min-height:64px;resize:vertical}
 .os-confirmed{background:#e8f0fc;color:#1a56c4}
 .os-partship{background:#f3eaff;color:#6b3fc5}
 .os-done{background:#eef7f1;color:#2e7d32}
+.os-pickup{background:#fdf6e3;color:#a07a1c}
+.od-tl{display:grid;grid-template-columns:repeat(4,1fr);background:var(--white);border:1.5px solid var(--border);border-radius:14px;padding:18px 6px 14px;margin-bottom:16px}
+.od-tl-s{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+.od-tl-s+.od-tl-s::before{content:'';position:absolute;top:17px;right:calc(50% + 22px);width:calc(100% - 44px);height:3px;border-radius:2px;background:#e0e0e0}
+.od-tl-s.done::before,.od-tl-s.act::before{background:#2e7d32}
+.od-tl-c{width:36px;height:36px;border-radius:50%;background:#e0e0e0;color:#bbb;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.od-tl-s.done .od-tl-c{background:#2e7d32;box-shadow:0 0 0 3px rgba(46,125,50,.15)}
+.od-tl-s.act .od-tl-c{background:#C9A84C;color:#fff;box-shadow:0 0 0 4px rgba(201,168,76,.2)}
+.od-tl-l{margin-top:8px;font-size:11.5px;font-weight:600;color:#aaa;white-space:nowrap}
+.od-tl-s.done .od-tl-l{color:#2e7d32}
+.od-tl-s.act .od-tl-l{color:#a07a1c;font-weight:800}
+.od-tl-sub{font-size:10px;color:#aaa;margin-top:1px;white-space:nowrap}
+.od-strip{margin-bottom:16px;border-radius:10px;overflow:hidden}
+.od-strip .moc-strip{border-top:none;padding:12px 14px;font-size:13px}
+.moc-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:9px 16px;border-top:1px solid var(--border);font-size:12.5px}
+.moc-strip b{font-size:13.5px}
+.moc-strip.pay{background:#fffaf2;color:#b45309;justify-content:space-between}
+.moc-strip.info{background:#f3f7fd;color:#1a56c4}
+.moc-strip.pick{background:#fdf6e3;color:#8a6d1f;font-weight:600}
+.moc-strip.refund{background:#fdecec;color:#b91c1c}
+.moc-strip.ok{background:#eef7f1;color:#2e7d32}
+.moc-sub{font-size:11.5px;opacity:.85}
+.moc-btn{height:28px;padding:0 14px;border:none;border-radius:14px;background:var(--gold);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:var(--font)}
+.moc-btn.done{background:#eef7f1;color:#2e7d32;border:1px solid #a8d5b5}
+.order-card-foot .ocf-total{white-space:nowrap}
 .os-cancelled{background:#f5f5f5;color:#888}
 .order-card-items{padding:0 16px}
 .order-card-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
@@ -3803,6 +3833,7 @@ const ORDER_STATUS = {
   new:       {label:'待付款',   cls:'os-pending'},
   paid:      {label:'已成立',   cls:'os-confirmed'},
   partial:   {label:'部分出貨', cls:'os-partship'},
+  pickup_ready:{label:'待自取', cls:'os-pickup'},
   shipped:   {label:'已完成',   cls:'os-done'},
   cancelled: {label:'已取消',   cls:'os-cancelled'},
 };
@@ -4129,17 +4160,19 @@ function rebuildOrderedQtyMap(orders){
 }
 
 function renderOrdersTabs(){
-  const counts = {all:0, new:0, paid:0, partial:0, shipped:0, cancelled:0};
+  const counts = {all:0, new:0, paid:0, partial:0, pickup_ready:0, shipped:0, cancelled:0};
   allOrdersCache.forEach(o=>{ counts.all++; if(counts[o.status]!==undefined) counts[o.status]++; });
   const tabs = [
     {key:'all',     label:'全部'},
     {key:'new',     label:'待處理'},
     {key:'paid',    label:'已成立'},
     {key:'partial', label:'部分出貨'},
+    {key:'pickup_ready', label:'待自取'},
     {key:'shipped', label:'已完成'},
     {key:'cancelled',label:'已取消'},
   ];
-  document.getElementById('ordersTabs').innerHTML = tabs.map(t=>`
+  // 沒有訂單的分頁先藏起來（「全部」和目前所在的分頁除外）
+  document.getElementById('ordersTabs').innerHTML = tabs.filter(t=>t.key==='all'||counts[t.key]>0||ordersTabFilter===t.key).map(t=>`
     <button class="orders-tab${ordersTabFilter===t.key?' act':''}" onclick="setOrderTab('${t.key}')">
       ${t.label}${counts[t.key]>0?' '+counts[t.key]:''}
     </button>`).join('');
@@ -4163,7 +4196,7 @@ function _arrMonthKey(raw){
   return m ? `${m[1]}-${String(m[2]).padStart(2,'0')}` : '';
 }
 function _orderItemArrivalTag(it, o, isAdmin){
-  if(it && it.cut) return (o && o.status==='cancelled') ? '' : '<span class="oi-arrival cut">✕ 廠商砍單・不收費</span>';
+  if(it && it.cut) return '<span class="oi-arrival cut">✕ 廠商砍單・不收費</span>';
   if(!o || ['cancelled','shipped'].includes(o.status)) return '';
   if(it.shipped === true) return '<span class="oi-arrival shipped">✓ 已出貨</span>';
   const prod = products.find(p=>String(p.id)===String(it.product_id||it.id));
@@ -4174,6 +4207,25 @@ function _orderItemArrivalTag(it, o, isAdmin){
   const k = _arrMonthKey(raw);
   if(isAdmin && k && k < _aoThisMonth()) return `<span class="oi-arrival late">⏳ 原訂 ${_fmtArrivalMonth(raw)}・尚未到貨</span>`;
   return `<span class="oi-arrival">📦 預計 ${_fmtArrivalMonth(raw)} 到貨</span>`;
+}
+
+// 我的訂單：卡片下方的提示列（付款、待自取、退款）
+function _myOrderStrip(o){
+  const fmtD = iso=>{ const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; };
+  if(o.status==='new' && (o.price||0)>0){
+    return `<div class="moc-strip pay" onclick="event.stopPropagation()">
+      <span>💳 待付訂金 <b>NT$ ${(o.price||0).toLocaleString()}</b></span>
+      <button class="moc-btn${o.payment_code?' done':''}" onclick="openPayReport(${o.id})">${o.payment_code?'✅ 已回報末五碼':'回報末五碼'}</button>
+    </div>`;
+  }
+  if(o.status==='new') return `<div class="moc-strip info">📝 免訂金訂單，等待小編確認成立</div>`;
+  if(o.status==='pickup_ready') return `<div class="moc-strip pick">🏪 商品已到貨，請與我們約時間自取</div>`;
+  if(o.refund_due>0){
+    return o.refunded_at
+      ? `<div class="moc-strip ok">✓ 已退款 <b>NT$ ${Number(o.refund_due).toLocaleString()}</b>（${fmtD(o.refunded_at)}）</div>`
+      : `<div class="moc-strip refund">💸 退款處理中 <b>NT$ ${Number(o.refund_due).toLocaleString()}</b><span class="moc-sub">　如尚未提供退款帳號，請私訊我們</span></div>`;
+  }
+  return '';
 }
 
 function renderOrdersList(){
@@ -4218,25 +4270,21 @@ function renderOrdersList(){
               ${_orderItemArrivalTag(it, o)}
             </div>
             <div>
-              <div class="oci-price">NT$ ${(it.price||0).toLocaleString()}</div>
+              <div class="oci-price"${it.cut?' style="text-decoration:line-through;color:var(--ink3)"':''}>NT$ ${(it.price||0).toLocaleString()}</div>
               <div class="oci-qty">×${it.qty||1}</div>
             </div>
           </div>`;
         }).join('')}
       </div>
       <div class="order-card-foot">
-        <div class="ocf-info">
-          <span>${dateStr}</span>
-          ${o.status==='new'&&(o.price||0)>0?'<span style="background:#fff4e5;color:#e67300;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px">需付款</span>':''}
-          ${o.status==='new'&&(o.price||0)<=0?'<span style="background:#e8f0fc;color:#1a56c4;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px">待確認</span>':''}
-          ${o.status==='new'&&(o.price||0)>0?('<button class="pay-report-btn" onclick="event.stopPropagation();openPayReport('+o.id+')" style="background:'+(o.payment_code?'#eef7f1':'var(--gold)')+';color:'+(o.payment_code?'#2e7d32':'#fff')+';border:none;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer">'+(o.payment_code?'✅ 已回報末五碼':'💳 回報末五碼')+'</button>'):''}
-        </div>
+        <div class="ocf-info"><span>${dateStr}</span></div>
         <div class="ocf-total">
           共 ${items.length} 件
           <span style="margin-left:8px">NT$ ${realTotal.toLocaleString()}</span>
           <span class="ocf-arrow">›</span>
         </div>
       </div>
+      ${_myOrderStrip(o)}
       ${(o.payment_code&&o.status==='paid')||['paid','partial'].includes(o.status)?`
       <div style="padding:6px 16px 8px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap" onclick="event.stopPropagation()">
         ${o.payment_code&&o.status==='paid'?`<span style="font-size:11px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:2px 8px">💳 末五碼 <b style="font-family:monospace;letter-spacing:1px">${o.payment_code}</b></span>`:'<span></span>'}
@@ -4270,29 +4318,17 @@ function openOrderDetail(orderId){
       <span style="font-size:22px">❌</span>
       <span style="font-size:14px;font-weight:700;color:#dc2626">此訂單已取消</span>
     </div>` : (() => {
-    const _st=[{label:'下單',sub:'訂單成立'},{label:'確認中',sub:'款項確認'},{label:'出貨中',sub:'商品寄出'},{label:'已完成',sub:'訂單完成'}];
-    const _ci=['new','paid','partial','shipped'].indexOf(o.status);
-    let html='<div style="background:var(--white);border:1.5px solid var(--border);border-radius:14px;padding:20px 16px 16px;margin-bottom:16px">';
-    html+='<div style="display:flex;align-items:flex-start">';
-    _st.forEach((s,i)=>{
-      const _d=_ci>i,_a=_ci===i,_l=i===_st.length-1;
-      const _circleColor=_d?'#2e7d32':(_a?'#C9A84C':'#e0e0e0');
-      const _textColor=_d?'#2e7d32':(_a?'#C9A84C':'#aaa');
-      const _lineColor=_d?'#2e7d32':'#e0e0e0';
-      html+=`<div style="display:flex;flex-direction:column;align-items:center;flex:${_l?'0':'1'}">`;
-      html+=`<div style="display:flex;align-items:center;width:100%">`;
-      html+=`<div style="width:36px;height:36px;border-radius:50%;background:${_circleColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:${_a?'0 0 0 4px rgba(201,168,76,0.2)':(_d?'0 0 0 3px rgba(46,125,50,0.15)':'none')}">`;
-      html+=_d?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>':`<span style="color:${_a?'#fff':'#bbb'};font-size:13px;font-weight:800">${i+1}</span>`;
-      html+=`</div>`;
-      if(!_l) html+=`<div style="flex:1;height:3px;background:${_lineColor};margin:0 4px;border-radius:2px"></div>`;
-      html+=`</div>`;
-      html+=`<div style="margin-top:8px;text-align:center;width:${_l?'36':'100'}px">`;
-      html+=`<div style="font-size:11px;font-weight:${_a?'800':'600'};color:${_textColor};white-space:nowrap">${s.label}</div>`;
-      if(_a) html+=`<div style="font-size:10px;color:#aaa;margin-top:1px;white-space:nowrap">${s.sub}</div>`;
-      html+=`</div></div>`;
-    });
-    html+='</div></div>';
-    return html;
+    // 進度條：用 grid 平均分四格，手機也不會超出畫面
+    const _isPick = (o.store||'').startsWith('自取');
+    const _st=[{label:'下單',sub:'訂單成立'},{label:'確認中',sub:'款項確認'},
+               {label:_isPick?'待自取':'出貨中',sub:_isPick?'請約時間取貨':'商品寄出'},{label:'已完成',sub:'訂單完成'}];
+    const _ci={new:0,paid:1,partial:2,pickup_ready:2,shipped:4}[o.status] ?? 0;
+    return `<div class="od-tl">${_st.map((s,i)=>{
+      const st = i<_ci ? 'done' : i===_ci ? 'act' : '';
+      return `<div class="od-tl-s ${st}">
+        <div class="od-tl-c">${st==='done'?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>':i+1}</div>
+        <div class="od-tl-l">${s.label}</div>${st==='act'?`<div class="od-tl-sub">${s.sub}</div>`:''}
+      </div>`;}).join('')}</div>`;
   })();
 
   document.getElementById('odBody').innerHTML = _tlHtml + `
@@ -4333,7 +4369,8 @@ function openOrderDetail(orderId){
       <span class="od-banner-text" style="color:#1a56c4">此訂單免付訂金，等待管理員確認成立</span>
     </div>
     `}`:
-    o.status==='cancelled'?`<div class="od-banner" style="background:#f5f5f5"><span class="od-banner-text" style="color:#888">此訂單已取消</span></div>`:''}
+    ''}
+    ${_myOrderStrip(o) && o.status!=='new' ? `<div class="od-strip">${_myOrderStrip(o)}</div>` : ''}
 
     <div class="od-section">訂購商品</div>
     <div style="margin-bottom:12px">
@@ -4344,11 +4381,11 @@ function openOrderDetail(orderId){
           <div class="od-iinfo">
             <div class="od-iname">${it.product_name||''}</div>
             ${it.variant?`<div class="od-ivar">${it.variant}</div>`:''}
-            <span class="od-itype">預購</span>
+            <span class="od-itype">${prod?.type==='現貨'?'現貨':'預購'}</span>
             ${_orderItemArrivalTag(it, o)}
           </div>
           <div style="text-align:right;flex-shrink:0">
-            <div class="od-iprice">NT$ ${(it.price||0).toLocaleString()}</div>
+            <div class="od-iprice"${it.cut?' style="text-decoration:line-through;color:var(--ink3)"':''}>NT$ ${(it.price||0).toLocaleString()}</div>
             <div style="font-size:11px;color:var(--ink3)">×${it.qty||1}</div>
           </div>
         </div>`;
@@ -4361,7 +4398,7 @@ function openOrderDetail(orderId){
       <div class="od-row"><span class="od-row-lbl">日期</span><span class="od-row-val">${dateStr}</span></div>
       <div class="od-row"><span class="od-row-lbl">配送方式</span><span class="od-row-val">${o.store||'—'}</span></div>
       <div class="od-row"><span class="od-row-lbl">商品合計</span><span class="od-row-val">NT$ ${total.toLocaleString()}</span></div>
-      <div class="od-row"><span class="od-row-lbl">尾款(取貨時付)</span><span class="od-row-val">NT$ ${tail.toLocaleString()}</span></div>
+      <div class="od-row"><span class="od-row-lbl">尾款（取貨時付）</span><span class="od-row-val">NT$ ${tail.toLocaleString()}</span></div>
       <div class="od-row total"><span class="od-row-lbl">應付訂金</span><span class="od-row-val">${hasDep ? `NT$ ${dep.toLocaleString()}` : '<span style="color:#2e7d32;font-weight:700">免訂金</span>'}</span></div>
     </div>
 
