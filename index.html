@@ -5155,7 +5155,7 @@ function _detailKeyInfo(p){
     if(p.arrivedAt){
       rows.push(`<div class="dk-row"><span class="dk-l">到貨</span><span class="dk-v ok">✅ 已到貨</span></div>`);
     }else if(p.arrival){
-      rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span><span class="dk-note">依原廠進度，可能延期</span></div>`);
+      rows.push(`<div class="dk-row"><span class="dk-l">預計到貨</span><span class="dk-v">${_fmtArrivalMonth(p.arrival)}</span><span class="dk-note">此為日本出貨月份，抵台後需商檢，到貨可能延後 1～2 個月</span></div>`);
     }
     const dep = getProductDeposit(p);
     const _pr = getPriceRange(p);
