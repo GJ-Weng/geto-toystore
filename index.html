@@ -6346,6 +6346,8 @@ const _firebaseConfig = {
 };
 firebase.initializeApp(_firebaseConfig);
 const _db   = firebase.firestore();
+// 寫入時自動略過 undefined 欄位（Supabase 會忽略；Firestore 預設會讓整筆寫入失敗）
+try{ _db.settings({ ignoreUndefinedProperties: true, merge: true }); }catch(e){ console.warn('firestore settings', e); }
 const _auth = firebase.auth();
 // Firebase 重新整理頁面後，要等一下才會恢復登入狀態；getUser/getSession 先等它確認完
 const _authReady = new Promise(resolve => { const un = _auth.onAuthStateChanged(() => { un(); resolve(); }); });
@@ -6505,8 +6507,9 @@ class FbQB {
       if(c.t==='eq') q=q.where(c.col,'==',c.val);
       else if(c.t==='arr'&&!Array.isArray(c.val)) q=q.where(c.col,'array-contains',c.val);
     }
-    // orderBy：無 eq filter 時才放 Firestore 層（有 filter 時 client-side 排序，避免複合索引要求）
-    if(this._oCol && !hasEq) q=q.orderBy(this._oCol, this._oAsc?'asc':'desc');
+    // orderBy：只有「無 eq 條件且有 limit」才交給 Firestore（需要先排序才能取前幾筆）；
+    // 其他一律在瀏覽器排序——Firestore 排序時，沒有該欄位的資料會整筆被排除，不會出現在結果裡
+    if(this._oCol && !hasEq && this._lim) q=q.orderBy(this._oCol, this._oAsc?'asc':'desc');
     if(this._lim && !hasEq) q=q.limit(this._lim);
 
     const snap=await q.get();
