@@ -5328,8 +5328,28 @@ function _lbGetDetailIdx(src){
   return idx >= 0 ? idx : 0;
 }
 // ─── 多規格（多維度）輔助函式 ──────────────────────────────
+// 規格維度的順序：Firestore 會把 specs 的欄位照字母重新排序，
+// 所以不能直接用 Object.keys(p.specs)，要從已存好的組合名稱（variants，例如「艾連 / 壓克力立牌」）反推原本的順序
 function _specDimNames(p){
-  return (p && p.specs && typeof p.specs==='object') ? Object.keys(p.specs) : [];
+  if(!p || !p.specs || typeof p.specs!=='object') return [];
+  const keys = Object.keys(p.specs);
+  if(keys.length<2 || !Array.isArray(p.variants) || !p.variants.length) return keys;
+  const norm = v=>String(v||'').replace(/\u3000/g,' ').replace(/\s+/g,' ').trim();
+  for(const v of p.variants){
+    const parts = norm(v).split(' / ');
+    if(parts.length!==keys.length) continue;
+    const find=(i,used)=>{
+      if(i===parts.length) return [];
+      for(const k of keys){
+        if(used.includes(k)) continue;
+        if((p.specs[k]||[]).some(o=>norm(o)===parts[i])){ const r=find(i+1,[...used,k]); if(r) return [k,...r]; }
+      }
+      return null;
+    };
+    const order = find(0,[]);
+    if(order) return order;
+  }
+  return keys;
 }
 function _comboKey(dimNames, opts){
   return dimNames.map(d=>opts[d]).join(' / ');
@@ -5392,7 +5412,8 @@ function _renderVariantGrid(p){
         const valEsc=String(val).replace(/'/g,"\\'");
         return `<button class="vchip${isSel?' sel-spec':''}" ${ok?'':'disabled'} onclick="${ok?"selSpecOption('"+dim+"','"+valEsc+"')":''}" style="${ok?'':'opacity:.35;cursor:not-allowed;'}">${val}</button>`;
       }).join('');
-      return `<div class="dlabel" style="font-size:12px;font-weight:700;color:var(--ink2);margin:14px 0 8px">${dim}</div><div class="vgrid">${chips}</div>`;
+      // 每個維度獨立一列（外層 #variantGrid 是 flex，不包起來標題會跟在上一排按鈕後面）
+      return `<div style="flex-basis:100%;width:100%"><div class="dlabel" style="font-size:12px;font-weight:700;color:var(--ink2);margin:6px 0 8px">${dim}</div><div class="vgrid">${chips}</div></div>`;
     }).join('');
   } else if(p.variants && p.variants.length>0){
     vs.style.display='';
@@ -9446,7 +9467,7 @@ function editP(id){
   document.getElementById('fForm').value=p.form||'';
   document.getElementById('fVariants').value=(p.variants||[]).join(',');
   // 回填多維度規格產生器（若此商品是用多維度規格建立的）
-  const _dimKeys = p.specs ? Object.keys(p.specs) : [];
+  const _dimKeys = _specDimNames(p);   // 用組合名稱反推順序（Firestore 會打亂 specs 的欄位順序）
   const _fSpecsRowEl = document.getElementById('fSpecsRow');
   if(_dimKeys.length===2){
     document.getElementById('fSpecDim1Name').value=_dimKeys[0];
