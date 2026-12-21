@@ -12372,12 +12372,11 @@ async function doSendShipEmail(orderId){
   if(!url || !url.startsWith('http')){ showToast('⚠️ 請貼入正確的連結'); return; }
   if(!emailjsConfig.publicKey){ showToast('⚠️ EmailJS 未設定'); return; }
 
-  let items=[];
-  try{items=JSON.parse(o.note||'[]');}catch(e){}
-  if(!Array.isArray(items)||!items.length) items=[{product_name:o.product_name,variant:o.variant,qty:o.qty,price:o.price,deposit:0}];
-  const totalAmt = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
-  const dep      = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
-  const tail     = Math.max(0, totalAmt - dep);
+  // 只列這次要出貨的商品，金額跟賣貨便腳本一致
+  const _sc = _shipBatchCalc(o);
+  const tail = _sc.payAmt;
+  const _partialNote = (_sc.nShipped||_sc.nCut)
+    ? `<div style="font-size:12px;color:#888;margin-top:6px">本次賣場只含以下商品${_sc.nShipped?`（另有 ${_sc.nShipped} 件已出貨`:''}${_sc.nShipped&&_sc.nCut?'、':_sc.nCut?'（':''}${_sc.nCut?`${_sc.nCut} 件廠商砍單不收費`:''}）</div>` : '';
 
   const btn = document.querySelector('#shipEmailOverlay .script-copy');
   if(btn){ btn.disabled=true; btn.textContent='寄送中...'; }
@@ -12391,11 +12390,11 @@ async function doSendShipEmail(orderId){
       subject_status: '賣場已建立，請前往付款',
       header_title:   '🛒 您的專屬賣場已建立！',
       header_sub:     `${o.customer_name ? o.customer_name+' 您好' : '您好'}！您的訂單尾款賣場已建立，請點連結完成付款。`,
-      items_html:     `<table style="width:100%;border-collapse:collapse">
-        ${items.map(it=>`<tr><td style="padding:8px;border-bottom:1px solid #eee">${it.product_name||''}${it.variant?' ('+it.variant+')':''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">NT$${(it.price||0).toLocaleString()}</td></tr>`).join('')}
+      items_html:     `${_partialNote}<table style="width:100%;border-collapse:collapse">
+        ${_sc.ship.map(({it})=>`<tr><td style="padding:8px;border-bottom:1px solid #eee">${it.product_name||''}${it.variant?' ('+it.variant+')':''}${(it.qty||1)>1?' ×'+it.qty:''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">NT$${((it.price||0)*(it.qty||1)).toLocaleString()}</td></tr>`).join('')}
       </table>`,
       amount_html:    `<div style="background:#e8f0fc;border-radius:8px;padding:14px 16px;margin:12px 0">
-        <div style="font-size:13px;color:#666;margin-bottom:6px">訂單金額 NT$${totalAmt.toLocaleString()}　已付訂金 NT$${dep.toLocaleString()}</div>
+        <div style="font-size:13px;color:#666;margin-bottom:6px">本次商品金額 NT$${_sc.shipTotal.toLocaleString()}　已付訂金折抵 NT$${_sc.shipPaid.toLocaleString()}</div>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:16px;font-weight:700;color:#1a56c4">應付尾款</span>
           <span style="font-size:20px;font-weight:700;color:#c0392b">NT$${tail.toLocaleString()}</span>
@@ -12532,34 +12531,46 @@ function copyMyshipScript(){
 }
 
 // ─── 7-11 賣貨便賣場腳本產生器 ────────────────────────────
+// ─── 這次要出貨的商品與尾款（賣貨便腳本、寄賣場連結共用）──────────────
+// 略過「已出貨」與「砍單」的品項；已付訂金依金額比例分攤到每件商品（跟批次出貨的算法一致），
+// 所以部分出貨後，剩下的商品只收自己那一份的尾款
+function _shipBatchCalc(o){
+  let items=[]; try{ items=JSON.parse(o.note||'[]'); }catch(e){}
+  if(!Array.isArray(items)||!items.length) items=[{product_name:o.product_name,variant:o.variant,qty:o.qty||1,price:o.price,deposit:0}];
+  const totalAmt = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);           // 不含砍單的訂單總額
+  const dep      = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
+  const ship = items.filter(i=>!i.cut && i.shipped!==true).map(it=>{
+    const itTotal = (it.price||0)*(it.qty||1);
+    const paid    = totalAmt>0 ? Math.round(dep * itTotal / totalAmt) : 0;
+    const tail    = itTotal - paid;
+    return { it, itTotal, paid, pay: tail>0 ? tail : 0 };
+  });
+  return {
+    items, ship, totalAmt, dep,
+    shipTotal: ship.reduce((s,x)=>s+x.itTotal,0),
+    shipPaid:  ship.reduce((s,x)=>s+x.paid,0),
+    payAmt:    ship.reduce((s,x)=>s+x.pay,0),
+    nShipped:  items.filter(i=>i.shipped===true && !i.cut).length,
+    nCut:      items.filter(i=>i.cut).length,
+  };
+}
+
 function gen711Script(orderId){
   const o = _allAdminOrders.find(x=>x.id===orderId);
   if(!o){ showToast('找不到訂單'); return; }
 
-  let items = [];
-  try{ items=JSON.parse(o.note||'[]'); }catch(e){}
-  if(!Array.isArray(items)||!items.length){
-    items=[{product_name:o.product_name,variant:o.variant,qty:o.qty||1,price:o.price,deposit:0}];
-  }
-
-  const totalAmt   = items.reduce((s,i)=>s+(i.cut?0:(i.price||0)*(i.qty||1)),0);
-  const depositAmt = (o.price != null) ? (o.price||0) : items.reduce((s,i)=>s+(i.deposit||0)*(i.qty||1),0);
-  const tailAmt    = Math.max(0, totalAmt - depositAmt);
-  const payAmt     = tailAmt > 0 ? tailAmt : totalAmt;
+  const _sc = _shipBatchCalc(o);
+  if(!_sc.ship.length){ showToast('這張訂單沒有待出貨的商品（都已出貨或砍單）'); return; }
+  const payAmt = _sc.payAmt;
 
   const ordNum    = String(o.id);
   const orderCode = o.order_code || ordNum;
   const storeName = (o.customer_name||'顧客') + ' 預購#' + orderCode;
 
-  // 每個商品獨立一筆，按比例分攤實際已收訂金計算尾款
-  const perItemProducts = items.map(it => {
-    const itTotal    = (it.price||0) * (it.qty||1);
-    const itRatio    = totalAmt > 0 ? itTotal / totalAmt : 0;
-    const itPaid     = Math.round(depositAmt * itRatio);
-    const itTail     = itTotal - itPaid;
-    const itPay      = itTail > 0 ? itTail : itTotal;
-    const pName      = ((it.product_name||'') + (it.variant ? ' ' + it.variant : '') + ' x' + (it.qty||1)).slice(0, 60);
-    return { name: pName, qty: 1, price: itPay };
+  // 只放這次要出貨的商品（略過已出貨、砍單）；每件一筆，尾款＝金額－分攤到的訂金
+  const perItemProducts = _sc.ship.map(({it,pay}) => {
+    const pName = ((it.product_name||'') + (it.variant ? ' ' + it.variant : '') + ' x' + (it.qty||1)).slice(0, 60);
+    return { name: pName, qty: 1, price: pay };
   });
 
   // === 腳本內容(在 myship 頁面執行)===
@@ -12639,8 +12650,10 @@ function gen711Script(orderId){
   overlay.innerHTML = '<div class="script-modal">'
     + '<h3>📦 賣貨便建單腳本</h3>'
     + '<p><b>顧客：' + (o.customer_name||'—') + '</b>　訂單 #' + ordNum + '<br>'
-    + items.map(it=>'• '+(it.product_name||'').slice(0,20)+(it.variant?' '+it.variant:'')+'　×'+( it.qty||1)+'　尾款 NT$'+((it.price||0)-(it.deposit||0)>0?(it.price||0)-(it.deposit||0):(it.price||0)).toLocaleString()).join('<br>')
-    + '<br>合計尾款：<b style="color:var(--red)">NT$ ' + payAmt.toLocaleString() + '</b></p>'
+    + _sc.ship.map(({it,pay})=>'• '+(it.product_name||'').slice(0,20)+(it.variant?' '+it.variant:'')+'　×'+(it.qty||1)+'　尾款 NT$'+pay.toLocaleString()).join('<br>')
+    + '<br>合計尾款：<b style="color:var(--red)">NT$ ' + payAmt.toLocaleString() + '</b>'
+    + ((_sc.nShipped||_sc.nCut) ? '<br><span style="font-size:12px;color:var(--ink3)">已略過：' + [_sc.nShipped?'已出貨 '+_sc.nShipped+' 件':'', _sc.nCut?'砍單 '+_sc.nCut+' 件':''].filter(Boolean).join('、') + '</span>' : '')
+    + '</p>'
     + '<div class="script-steps">'
     + '<b>步驟：</b><br>'
     + '1. 先登入並開啟 <a href="https://myship.7-11.com.tw/fast/add" target="_blank" style="color:var(--red)">myship.7-11.com.tw/fast/add</a><br>'
