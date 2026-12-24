@@ -838,6 +838,15 @@ textarea.fi{min-height:64px;resize:vertical}
 .moc-strip.pick{background:#fdf6e3;color:#8a6d1f;font-weight:600}
 .moc-strip.refund{background:#fdecec;color:#b91c1c}
 .moc-strip.ok{background:#eef7f1;color:#2e7d32}
+.moc-strip.cancel{background:#f5f5f5;color:#666}
+.aoc-creason{margin:0 16px 10px;padding:7px 12px;border-radius:8px;background:#f5f5f5;color:#666;font-size:12.5px}
+.cr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.cr-chip{height:30px;padding:0 12px;border:1px solid var(--border2);border-radius:15px;background:var(--white);font-size:12.5px;color:var(--ink2);cursor:pointer;font-family:var(--font)}
+.cr-chip:hover{border-color:var(--ink3)}
+.cr-chip.on{background:#fdecec;border-color:#f3c4c4;color:#dc2626;font-weight:600}
+.cr-txt{width:100%;box-sizing:border-box;border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-size:14px;font-family:var(--font);resize:vertical;outline:none}
+.cr-txt:focus{border-color:var(--red)}
+@media(max-width:880px){ .cr-txt{font-size:16px} }
 .moc-sub{font-size:11.5px;opacity:.85}
 .moc-btn{height:28px;padding:0 14px;border:none;border-radius:14px;background:var(--gold);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:var(--font)}
 .moc-btn.done{background:#eef7f1;color:#2e7d32;border:1px solid #a8d5b5}
@@ -4240,6 +4249,14 @@ function _orderItemArrivalTag(it, o, isAdmin){
 
 // 我的訂單：卡片下方的提示列（付款、待自取、退款）
 function _myOrderStrip(o){
+  // 已取消且有原因：原因＋（若有）退款狀態一起顯示
+  if(o.status==='cancelled' && o.cancel_reason){
+    const _r = `<div class="moc-strip cancel">❌ 取消原因：${String(o.cancel_reason).replace(/</g,'&lt;')}</div>`;
+    return _r + _myOrderStripMain(o);
+  }
+  return _myOrderStripMain(o);
+}
+function _myOrderStripMain(o){
   const fmtD = iso=>{ const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; };
   if(o.status==='new' && (o.price||0)>0){
     return `<div class="moc-strip pay" onclick="event.stopPropagation()">
@@ -9016,7 +9033,7 @@ async function arrDoCut(){
       const items=fresh.after.map((it,idx)=>fresh.hit.some(h=>h.i===idx) ? {...it, cut:true, cut_at:today} : it);
       const prevStatus=o.status;
       const upd={note:JSON.stringify(items)};
-      if(fresh.allCut) upd.status='cancelled';
+      if(fresh.allCut){ upd.status='cancelled'; upd.cancel_reason='廠商砍單'; }
       if(fresh.refund>0 && !o.refunded_at) upd.refund_due=fresh.refund;
       const {error}=await _sb.from('orders').update(upd).eq('id',o.id);
       if(error) throw error;
@@ -10378,8 +10395,8 @@ async function autoExpireAdminOrders(orders){
     }catch(e){}
     const payLimit = productDeadline && productDeadline < deadline48h ? productDeadline : deadline48h;
     if(now > payLimit){
-      const {error} = await _sb.from('orders').update({status:'cancelled'}).eq('id',o.id);
-      if(!error){ o.status='cancelled'; changed=true; }
+      const {error} = await _sb.from('orders').update({status:'cancelled', cancel_reason:'逾期未付款'}).eq('id',o.id);
+      if(!error){ o.status='cancelled'; o.cancel_reason='逾期未付款'; changed=true; }
     }
   }
   if(changed) showToast('⏰ 已自動取消逾期未付款訂單');
@@ -10892,6 +10909,7 @@ function _aoRenderCards(){
           </div>`;
         })()}
       </div>
+      ${o.status==='cancelled'&&o.cancel_reason?`<div class="aoc-creason">取消原因：${String(o.cancel_reason).replace(/</g,'&lt;')}</div>`:''}
       ${_aoRefundStrip(o)}
       <div class="aoc-actions">
         ${(()=>{
@@ -10949,6 +10967,45 @@ function _aoRenderCards(){
   }).join('');
 }
 
+// ─── 取消原因 ────────────────────────────────────────────────
+const _CANCEL_PRESETS = ['客人要求取消','逾期未付款','商品缺貨／廠商砍單','重複下單'];
+function _aoAskCancelReason(id){
+  const o=_allAdminOrders.find(x=>x.id===id); if(!o) return;
+  document.getElementById('cancelReasonOv')?.remove();
+  const ov=document.createElement('div');
+  ov.id='cancelReasonOv'; ov.className='arrn-ov';
+  ov.innerHTML=`<div class="arrn" style="max-width:440px">
+    <div class="arrn-h"><div><div class="arrn-t" style="color:#dc2626">取消訂單</div>
+      <div class="arrn-sub">${o.order_code||'#'+id}・${o.customer_name||''}</div></div>
+      <button class="arrn-x" onclick="document.getElementById('cancelReasonOv').remove()">✕</button></div>
+    <div style="padding:4px 18px 14px">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">取消原因 <span style="font-weight:400;color:var(--ink3);font-size:12px">（客人會在通知、Email 和我的訂單看到）</span></div>
+      <div class="cr-chips">${_CANCEL_PRESETS.map(r=>`<button type="button" class="cr-chip" onclick="_crPick(this)">${r}</button>`).join('')}</div>
+      <textarea id="cancelReasonTxt" class="cr-txt" rows="2" maxlength="100" placeholder="點上面的常用原因，或自己輸入" oninput="document.querySelectorAll('.cr-chip').forEach(c=>c.classList.toggle('on',c.textContent===this.value.trim()));document.getElementById('crErr').style.display='none'"></textarea>
+      <div id="crErr" style="display:none;font-size:12px;color:#dc2626;margin-top:4px">請選擇或輸入取消原因</div>
+    </div>
+    <div class="arrn-f">
+      <span class="arrn-cnt"></span>
+      <button class="ab abe" onclick="document.getElementById('cancelReasonOv').remove()">返回</button>
+      <button class="ab arr-cutgo" id="crGo" onclick="_crConfirm(${id})">確定取消訂單</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  setTimeout(()=>document.getElementById('cancelReasonTxt')?.focus(),50);
+}
+function _crPick(btn){
+  const t=document.getElementById('cancelReasonTxt'); t.value=btn.textContent;
+  document.querySelectorAll('.cr-chip').forEach(c=>c.classList.toggle('on',c===btn));
+  document.getElementById('crErr').style.display='none';
+}
+function _crConfirm(id){
+  const reason=(document.getElementById('cancelReasonTxt')?.value||'').trim();
+  if(!reason){ document.getElementById('crErr').style.display=''; return; }
+  document.getElementById('cancelReasonOv')?.remove();
+  aoUpdateStatus(id,'cancelled',{noConfirm:true, reason});
+}
+
 // ─── 已寄出（賣貨便／郵寄）：記寄出時間，客人取件後再按完成 ─────
 function _fmtMD(iso){ const d=new Date(iso); return isNaN(d)?'':`${d.getMonth()+1}/${d.getDate()}`; }
 async function aoMarkSent(id, on){
@@ -10996,9 +11053,9 @@ async function aoMarkAbandoned(id){
   if(!confirm(`訂單 ${o.order_code||'#'+id}（${o.customer_name||''}）\n\n客人逾期未取貨／未下單賣貨便，視同棄單：\n・訂單改為「已取消」\n・訂金不退\n・這位客人記一次「未取貨」\n\n確定嗎？`)) return;
   await _sbReady;
   const now=new Date().toISOString();
-  const {error}=await _sb.from('orders').update({status:'cancelled', abandoned:true, abandoned_at:now}).eq('id',id);
+  const {error}=await _sb.from('orders').update({status:'cancelled', abandoned:true, abandoned_at:now, cancel_reason:'逾期未取貨（視同棄單）'}).eq('id',id);
   if(error){ showToast('❌ 更新失敗：'+error.message); return; }
-  Object.assign(o,{status:'cancelled', abandoned:true, abandoned_at:now});
+  Object.assign(o,{status:'cancelled', abandoned:true, abandoned_at:now, cancel_reason:'逾期未取貨（視同棄單）'});
   if(o.user_email) insertNotification(o.user_email,'order_status','❌ 訂單已取消',
     `您的訂單 ${o.order_code||('#'+id)} 因逾期未取貨，依購物須知視同棄單，訂單已取消，訂金恕不退還。如有疑問請聯繫我們。`, id, null);
   _aoRenderStats(); _aoRenderTabs(); _aoRenderCards();
@@ -11132,14 +11189,18 @@ async function saveAdminNote(clear=false){
 async function aoUpdateStatus(id, newStatus, opts){
   await _sbReady;
   const si=AO_STATUS[newStatus];
+  // 取消訂單：先問原因（客人會在通知、Email、我的訂單看到）
+  if(newStatus==='cancelled' && opts?.reason===undefined){ _aoAskCancelReason(id); return; }
   if(!opts?.noConfirm && !confirm(`確定將訂單 #${id} 改為「${si?.label||newStatus}」？`))return;
   const o=_allAdminOrders.find(x=>x.id===id);
   const _upd={status:newStatus};
+  if(newStatus==='cancelled') _upd.cancel_reason = opts?.reason || null;
   // 確認收到訂金：記下付款時間（之後取消時才知道要不要退款）
   if(newStatus==='paid' && o && (o.price||0)>0 && !o.paid_at) _upd.paid_at=new Date().toISOString();
   const {error}=await _sb.from('orders').update(_upd).eq('id',id);
   if(error){showToast('❌ 更新失敗：'+error.message);return;}
   if(o && _upd.paid_at) o.paid_at=_upd.paid_at;
+  if(o && newStatus==='cancelled') o.cancel_reason=_upd.cancel_reason;
   // 改為取消時：恢復現貨庫存 + 減少 order_count
   if(newStatus==='cancelled' && o){
     let _items=[];
@@ -11203,7 +11264,7 @@ async function aoUpdateStatus(id, newStatus, opts){
         ? { title:'🎉 取貨完成', body:`您的訂單 ${o.order_code||('#'+o.id)} 已完成取貨，感謝您的支持，期待下次光臨！` }
         : { title:'🎉 訂單已完成', body:`您的訂單 ${o.order_code||('#'+o.id)} 已完成，感謝您的購買，期待下次光臨！` },
       pickup_ready: { title:'🏪 商品已到貨可自取', body:`您的訂單 ${o.order_code||('#'+o.id)} 商品已到達自取點，請盡快取貨。` },
-      cancelled:    { title:'❌ 訂單已取消', body:`您的訂單 ${o.order_code||('#'+o.id)} 已取消。如有疑問請聯繫客服。` },
+      cancelled:    { title:'❌ 訂單已取消', body:`您的訂單 ${o.order_code||('#'+o.id)} 已取消。${o.cancel_reason?'取消原因：'+o.cancel_reason+'。':''}如有疑問請聯繫客服。` },
     };
     const _nm = _notifMap[newStatus];
     if(_nm) insertNotification(o.user_email, 'order_status', _nm.title, _nm.body, o.id, null);
@@ -11294,9 +11355,9 @@ async function restoreOrder(id){
 
   // 更新訂單狀態
   await _sbReady;
-  const {error} = await _sb.from('orders').update({status:'paid', abandoned:false}).eq('id',id);
+  const {error} = await _sb.from('orders').update({status:'paid', abandoned:false, cancel_reason:null}).eq('id',id);
   if(error){ showToast('❌ 恢復失敗：'+error.message); return; }
-  o.status = 'paid'; o.abandoned = false;
+  o.status = 'paid'; o.abandoned = false; o.cancel_reason = null;
 
   // 扣除現貨庫存
   for(const it of items){
@@ -11685,7 +11746,7 @@ async function sendStatusEmail(o, newStatus){
     shipped:   _isPickupOrder
       ? { title:'自取完成，感謝支持！', sub:'感謝您的購買與支持，期待下次光臨！',                    color:'#1a56c4', bg:'#e8f0fc', icon:'🎉' }
       : { title:'全部商品已出貨！',    sub:'您的商品已全數出貨，請注意查收，感謝您的支持！',          color:'#1a56c4', bg:'#e8f0fc', icon:'🎉' },
-    cancelled: { title:'訂單已取消',   sub:'您的訂單已被取消，如有疑問請聯繫我們。',                  color:'#888',    bg:'#f5f5f5', icon:'❌' },
+    cancelled: { title:'訂單已取消',   sub:(o.cancel_reason?'取消原因：'+String(o.cancel_reason).replace(/</g,'&lt;')+'。<br>':'')+'您的訂單已被取消，如有疑問請聯繫我們。', color:'#888', bg:'#f5f5f5', icon:'❌' },
   };
   const st = statusMap[newStatus];
   if(!st) return;
